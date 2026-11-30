@@ -59,7 +59,11 @@ stage (the Punctuation switch off and on: letters untouched, each mark's sides
 as its convention says; then the Conventions menu: Handwriting kerns capitals
 deeper and leaves lowercase pairs and letters' sidebearings alone, Automatic
 is text faces' for a font that neither joins nor leans); the connected-script
-and groups stages follow when asked for, in that order. Then it saves window.png (and the
+stage when asked for; the window features, the OpenType features, spacing
+groups that follow a glyph, spacing groups that space symmetrically or leave
+their glyphs alone (Symmetric glyphs, Apply and Revert), and Monospaced; then
+the groups stage when asked for. The whole-font Apply also checks that every
+tabular glyph is left as it is. Then it saves window.png (and the
 harness, harness-letters, connected, pairs and groups images of the stages
 that ran) and selftest.json into selfTestOut, closes the window and the font
 without saving and, with selfTestQuit, quits Glyphs.
@@ -158,11 +162,13 @@ HARNESS = "designer harness"
 PUNCTUATION = "punctuation"
 FEATURES = "window features"
 OPENTYPE = "opentype features"
+MODES = "symmetric and left-alone groups"
+MONOSPACE = "monospaced"
 COMPILE_FEATURES = "compiling the font's features"  # once per font, as Glyphs does for an Edit tab: timed, not judged
 CONNECTED = "connected script"
 SLIDERS = "sliders"
 JUDGED = (PREVIEW, SLIDERS, AGAIN, CANCELLED_RUN, WHOLE_RUN, APPLY, REVERT, GROUPS, HARNESS, PUNCTUATION, CONNECTED,
-          OPENTYPE)
+          OPENTYPE, MODES)
 # the features the OpenType stage sets its sample with, those the font has (Arabic's when it has Arabic)
 OPENTYPE_TAGS = ("smcp", "c2sc", "onum", "lnum", "pnum", "tnum", "case", "frac", "numr", "dnom", "sups", "sinf",
                  "ordn", "zero", "liga", "dlig", "salt", "swsh", "titl", "ss01", "ss02", "init", "medi", "fina", "isol",
@@ -615,7 +621,7 @@ CLICKABLE = ("tightness", "intensity", "threshold", "thresholdField", "harness",
              "groupsButton", "pairsButton", "joinsButton", "revert", "apply", "alongSlant", "cancel", "punctuation",
              "figures", "smallCaps", "conventions", "tightField", "kerning", "intensityField",
              "harnessStrengthField", "viewMode", "showing", "overlayStyle", "alignWords", "sizeField", "settingsMenu",
-             "exceptionsField", "categoriesButton")
+             "exceptionsField", "categoriesButton", "monospace", "nonExporting", "featuresButton")
 
 
 def covered_controls(win):
@@ -1430,7 +1436,38 @@ class SelfTest(object):
         if shape_bad:
             self.error("after Apply %d of %d composites are no longer as drawn (a part moved against the rest), "
                        "e.g. [glyph, dx, off by] %s" % (len(shape_bad), len(self.before_shapes), shape_bad[:5]))
+        self.check_untouched(snap, plan, mid)
         self.later(0.3, self.revert_step)
+
+    def check_untouched(self, snap, plan, mid):
+        """Tabular glyphs are left as they are by a whole-font Apply: their sidebearings, advance and kerning
+        groups as before it, nothing planned for them, and the result kerned none of them."""
+        untouched = sorted(getattr(snap, "untouched", ()))
+        if not untouched:
+            self.note("tabular glyphs: none in this master (no tabular figures)")
+            return
+        after = self.font_state(untouched, mid)["glyphs"]
+        changed = [[n, self.before["glyphs"].get(n), after.get(n)] for n in untouched
+                   if after.get(n) != self.before["glyphs"].get(n)]
+        ids = set()
+        for n in untouched:
+            glyph = self.font.glyphs[n]
+            if glyph is not None:
+                ids.add(str(glyph.id))
+        planned = [n for n in untouched if n in plan.metrics or n in plan.groups_to_set]
+        entries = [(a, b) for a, b, _v in plan.kerning if a in ids or b in ids]
+        mask = bytes(self.win.result.kern_mask) if self.win.result is not None else b""
+        kerned = [n for n in untouched if snap.index.get(n) is not None and snap.index[n] < len(mask)
+                  and mask[snap.index[n]]]
+        self.log("tabular untouched", glyphs=untouched[:20], changed=changed[:10], planned=planned[:10],
+                 entries=entries[:10], kerned=kerned[:10])
+        if changed or planned or entries or kerned:
+            self.error("tabular glyphs: %d changed (e.g. %s), %d in the plan, %d kerning entries of theirs, %d kerned"
+                       % (len(changed), changed[:3], len(planned), len(entries), len(kerned)))
+        else:
+            self.note("tabular glyphs: %d (%s) left as they are by the whole-font Apply: sidebearings, advance and "
+                      "kerning groups as before, never kerned" % (len(untouched), ", ".join(untouched[:5]) +
+                                                                  (" …" if len(untouched) > 5 else "")))
 
     def revert_step(self):
         self.heartbeat.stage(REVERT)
@@ -1752,7 +1789,8 @@ class SelfTest(object):
         em0 = [(m.lsb, m.rsb) for m in getattr(win.result, "engine_metrics", win.result.metrics)]
         coefs, _shares, _scale, _follow = kpu.engine_arg(snap, win._style(), punctuation=False, figures=True, small_caps=False)
         figs = set(i for i, c in enumerate(coefs) if c[0] == c[0] or c[3] == c[3])
-        fixed = set(i for i, n in enumerate(snap.names) if n in getattr(snap, "fixed", ()))
+        fixed = set(i for i, n in enumerate(snap.names) if n in getattr(snap, "fixed", ()) or
+                    n in getattr(snap, "tabular", ()))
         rho = self._engine_rhythm(em0, per)
         others = [snap.names[i] for i in range(len(snap.names)) if i not in figs
                   and self._moved_freely(i, self.fig_m1, m0)]
@@ -2063,10 +2101,219 @@ class SelfTest(object):
         self.later(0.3, self.follow_step)
 
     def after_follow(self):
+        self.later(0.3, self.modes_step)
+
+    def after_modes(self):
+        self.later(0.3, self.monospace_step)
+
+    def after_monospace(self):
         if self.groups_test:
             self.later(0.3, self.groups_step)
         else:
             self.finish()
+
+    # --- spacing groups that space symmetrically, or leave their glyphs alone ----------------------------
+    def modes_step(self):
+        """Symmetric glyphs and the two group modes, as a user sets them in the Spacing Groups window: Symmetric
+        glyphs selects the symmetric glyphs (never an L, P, F, b or r), New Group with Space symmetrically takes
+        them, a second group in Leave alone takes L and r. The preview must give every symmetric glyph two equal
+        sides and kern no glyph left alone, whose sides stay; Apply must write the symmetric glyphs' sides equal
+        (to the unit) and leave the left-alone glyphs' sides, groups and kerning as they were; Revert puts the
+        font back."""
+        import kk3_groups as kgm
+        win = self.win
+        snap = win.snapshot
+        self.heartbeat.stage(MODES)
+        if not win.engine.features & kb.FEATURE_SYMMETRIC or not hasattr(kgm, "MODE_SYMMETRIC"):
+            self.note("spacing modes: this build cannot space glyphs symmetrically; not tested")
+            self.after_modes()
+            return
+        self.modes_saved = (kgm.GroupSet.from_data(win.groups.to_data()), win.editor.get())
+        cm = snap.char_map
+        gw = self.call_window(GROUP_WINDOWS, win.openGroups)
+        if gw._filter:
+            gw._filter = ""
+            gw._apply_filter()
+        # within a section: the symmetric glyphs of the capitals and nothing else
+        caps = set(n for n in snap.names if snap.infos[n].category == "Letter" and snap.infos[n].case == 1)
+        gw.grid.selection = set(caps)
+        in_caps = self.call_window(GROUP_WINDOWS, gw.selectSymmetric, None)
+        if not set(in_caps) <= caps:
+            self.error("Symmetric glyphs within the selected capitals selected others: %s"
+                       % sorted(set(in_caps) - caps)[:5])
+        gw.grid.selection = set()
+        found = self.call_window(GROUP_WINDOWS, gw.selectSymmetric, None)
+        never = [n for n in (cm.get(c) for c in "LPFbr") if n in found]
+        if never:
+            self.error("Symmetric glyphs selected glyphs that are not symmetric: %s" % never)
+        if cm.get("H") in snap.index and cm.get("H") not in found:
+            self.warn("Symmetric glyphs did not find the H")
+        letters = [n for n in (cm.get(c) for c in "HOoVvXxAIilTUMWwY") if n in found]
+        self.modes_found = found
+        members = list(found)
+        self.modes_added = []
+        if len(letters) < 3:
+            # a design with few symmetric letters (a calligraphic face): a designer may put any glyph into a
+            # group that spaces it symmetrically
+            extra = [n for n in (cm.get(c) for c in "HOon") if n in snap.index and n not in members]
+            members += extra
+            letters += extra
+            self.modes_added = extra
+        menu = [m for m, _label in kgm.MODE_MENU]
+        gw.grid.selection = set(members)
+        gw.addGroup(None)
+        gw.w.mode.set(menu.index(kgm.MODE_SYMMETRIC))
+        gw.modeChanged(gw.w.mode)
+        self.modes_symmetric = set(members)
+        self.modes_left = [n for n in (cm.get("L"), cm.get("r")) if n in snap.index and n not in members]
+        gw.grid.selection = set(self.modes_left)
+        gw.addGroup(None)
+        gw.w.mode.set(menu.index(kgm.MODE_LEAVE))
+        gw.modeChanged(gw.w.mode)
+        gw.close()
+        chars = [snap.infos[n].char for n in letters[:8] + self.modes_left if snap.infos[n].char]
+        partners = [c for c in "nHo." if cm.get(c)]
+        win.editor.set("\n".join(" ".join(p + c + p + c + p for p in partners) for c in chars))
+        self.call_window(MODES, win.textChanged, None)
+        self.modes_letters = letters
+        self.wait(self._features_ready, self.modes_preview, 120.0, "the preview with symmetric and left-alone groups")
+
+    def modes_preview(self):
+        win = self.win
+        snap = win.snapshot
+        res = win.result
+        sample = win._sample_indices()
+        mask = bytes(res.kern_mask)
+        uneven, moved, kerned, checked = [], [], [], 0
+        for i in sample:
+            name = snap.names[i]
+            m = res.metrics[i]
+            if not m.valid:
+                continue
+            if name in self.modes_symmetric:
+                checked += 1
+                if abs(m.lsb - m.rsb) > 1e-6 and not m.flags:
+                    uneven.append([name, round(m.lsb, 2), round(m.rsb, 2)])
+            if name in self.modes_left:
+                spec = snap.specs[i]
+                if abs(m.lsb - spec.cur_lsb) > 1e-6 or abs(m.rsb - spec.cur_rsb) > 1e-6:
+                    moved.append([name, m.lsb, spec.cur_lsb, m.rsb, spec.cur_rsb])
+                if i < len(mask) and mask[i]:
+                    kerned.append(name)
+        self.log("modes preview", symmetric=checked, uneven=uneven[:10], left_moved=moved[:10], left_kerned=kerned)
+        if uneven or moved or kerned or not checked:
+            self.error("spacing modes: %d of %d symmetric glyphs of the sample with two different sides (e.g. %s); "
+                       "glyphs left alone moved %s, kerned %s" % (len(uneven), checked, uneven[:3], moved[:3], kerned))
+        self.modes_checked = checked
+        self.before = self.font_state(snap.names, snap.master_id)
+        previous = win.last_apply
+        if not self.call_window(MODES, win._apply, res, False):
+            raise RuntimeError("the window did not apply the preview with symmetric and left-alone groups")
+        self.wait(lambda: win.last_apply is not previous and self.window_state("during the modes Apply") != "applying",
+                  self.modes_applied, 120.0, "applying symmetric and left-alone groups")
+
+    def modes_applied(self):
+        win = self.win
+        snap = win.snapshot
+        mid = snap.master_id
+        after = self.font_state(snap.names, mid)
+        sample = set(snap.names[i] for i in win._sample_indices())
+        uneven = []
+        for name in sorted(self.modes_symmetric & sample):
+            g = after["glyphs"].get(name)
+            if g is None or g[2] is None or g[3] is None:
+                continue
+            spec = snap.specs[snap.index[name]]
+            if abs(g[2] - g[3]) > 1.0 + 1e-6 and spec.lsb_rule == kb.RULE_FREE and spec.rsb_rule == kb.RULE_FREE:
+                uneven.append([name, g[2], g[3]])
+        left_changed = [n for n in self.modes_left if after["glyphs"].get(n) != self.before["glyphs"].get(n)]
+        ids = set(str(self.font.glyphs[n].id) for n in self.modes_left if self.font.glyphs[n] is not None)
+        kern_changed = [d for d in diff_kerning(self.before["kerning"], after["kerning"]) if d[0] in ids or d[1] in ids]
+        self.log("modes applied", uneven=uneven[:10], left_changed=left_changed, left_kerning=kern_changed[:10],
+                 summary=win.last_apply)
+        if uneven or left_changed or kern_changed:
+            self.error("spacing modes after Apply: %d symmetric glyphs with sides more than a unit apart (e.g. %s); "
+                       "left alone: %s changed, %d kerning entries of theirs changed"
+                       % (len(uneven), uneven[:3], left_changed, len(kern_changed)))
+        shown = [n for n in self.modes_letters if n in self.modes_found][:8] or self.modes_found[:8]
+        self.note("spacing modes: Symmetric glyphs found %d (%s)%s; %d glyphs of the sample spaced symmetrically, "
+                  "with equal sides in the preview and, after Apply, in the font; %s left alone: not kerned, sides, "
+                  "groups and kerning as they were"
+                  % (len(self.modes_found), ", ".join(shown),
+                     "; %s put into the group by hand" % " ".join(self.modes_added) if self.modes_added else "",
+                     self.modes_checked, " and ".join(self.modes_left) or "nothing"))
+        if not self.call_window(MODES, win.revert_last_apply):
+            raise RuntimeError("the window did not revert the Apply with symmetric and left-alone groups")
+        self.wait(lambda: self.window_state("during the modes Revert") != "applying", self.modes_reverted, 300.0,
+                  "reverting the Apply with symmetric and left-alone groups")
+
+    def modes_reverted(self):
+        win = self.win
+        snap = win.snapshot
+        after = self.font_state(snap.names, snap.master_id)
+        kern_diff = diff_kerning(self.before["kerning"], after["kerning"])
+        glyph_diff = diff_glyphs(self.before["glyphs"], after["glyphs"])
+        if kern_diff or glyph_diff:
+            self.error("after reverting the Apply with symmetric and left-alone groups %d kerning entries and %d glyph "
+                       "values differ, e.g. %s" % (len(kern_diff), len(glyph_diff), (kern_diff + glyph_diff)[:4]))
+        self.before = None
+        groups, text = self.modes_saved
+        self.call_window(MODES, win.set_groups, groups)
+        win.editor.set(text)
+        self.call_window(MODES, win.textChanged, None)
+        self.wait(self._features_ready, self.after_modes, 120.0, "the preview with the groups and text as they were")
+
+    # --- a monospaced design ---------------------------------------------------------------------------
+    def monospace_step(self):
+        """Monospaced, as a user switches it on: the master is read again, every glyph keeps its advance in the
+        preview, nothing is kerned (no entry, no kerned pair in Kinetikern3's pane); off again, the master is
+        read again as before."""
+        win = self.win
+        if getattr(win.w, "monospace", None) is None:
+            self.after_monospace()
+            return
+        self.heartbeat.stage(MONOSPACE)
+        win.w.monospace.set(True)
+        self.call_window(MONOSPACE, win.monospaceChanged, None)
+        self.wait(lambda: win.snapshot is not None and getattr(win.snapshot, "monospace", False) and
+                  self._features_ready(), self.monospace_on, 180.0, "the preview of the master read as monospaced")
+
+    def monospace_on(self):
+        win = self.win
+        snap = win.snapshot
+        res = win.result
+        changed, valid, centred = [], 0, []
+        for i, spec in enumerate(snap.specs):
+            m = res.metrics[i]
+            if not m.valid:
+                continue
+            valid += 1
+            if abs(m.advance - spec.advance) > 1e-6:
+                changed.append([spec.name, round(spec.advance, 2), round(m.advance, 2)])
+        mask = bytes(res.kern_mask)
+        kerned = sum(1 for b in mask if b)
+        for c in "ilIW":
+            n = snap.char_map.get(c)
+            i = snap.index.get(n) if n else None
+            if i is not None and res.metrics[i].valid:
+                m = res.metrics[i]
+                centred.append("%s %+.0f/%+.0f" % (c, m.lsb, m.rsb))
+        self.log("monospace", glyphs=valid, advances_changed=changed[:10], entries=res.entry_count, kerned=kerned,
+                 kerned_pairs=win.right.kerned_pairs, examples=centred)
+        if changed or res.entry_count or kerned or win.right.kerned_pairs:
+            self.error("monospaced: %d advances changed (e.g. %s), %d kerning entries, %d glyphs kerned, %d kerned "
+                       "pairs in the pane" % (len(changed), changed[:3], res.entry_count, kerned,
+                                              win.right.kerned_pairs))
+        self.mono_note = ("monospaced: %d glyphs balanced in their advances, none changed, nothing kerned (%s)"
+                          % (valid, ", ".join(centred)))
+        win.w.monospace.set(False)
+        self.call_window(MONOSPACE, win.monospaceChanged, None)
+        self.wait(lambda: win.snapshot is not None and not getattr(win.snapshot, "monospace", True) and
+                  self._features_ready(), self.monospace_off, 180.0, "the preview of the master read as before")
+
+    def monospace_off(self):
+        self.note(self.mono_note + "; off again, the master read as before")
+        self.after_monospace()
 
     # --- spacing groups that follow a glyph (kinetikern2#16) -------------------
 
@@ -3586,7 +3833,8 @@ class SelfTest(object):
         caps = gw.groups.group(gw.current)
         gw.w.name.set("Capitals")
         gw.nameChanged(gw.w.name)
-        gw.w.mode.set(1)
+        import kk3_groups as kgm
+        gw.w.mode.set([m for m, _label in kgm.MODE_MENU].index(kgm.MODE_FREEZE))
         gw.modeChanged(gw.w.mode)
         check(caps is not None and caps.name == "Capitals" and caps.frozen and members(caps.gid) == capitals,
               "New Group takes the selection; the name and Freeze apply")

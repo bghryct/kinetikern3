@@ -281,6 +281,16 @@ class Plan(object):
         """What kk3_bridge.Engine.solve takes: (sides, pairs)."""
         return self.sides, self.pairs
 
+    def symmetrize(self, indices):
+        """Glyphs spaced with both sides equal (a Symmetric spacing group):
+        each takes the mean of its two side corrections on both sides, so the
+        harness keeps them symmetric."""
+        for i in indices:
+            if 0 <= i < len(self.sides):
+                m = 0.5 * (self.sides[i][0] + self.sides[i][1])
+                self.sides[i] = [m, m]
+        self.changed_sides = sum(1 for s in self.sides if abs(s[0]) >= 0.5 or abs(s[1]) >= 0.5)
+
     def delta(self, i, j):
         """How much wider (+) the harness makes the gap of pair (i, j), font units."""
         return self.sides[i][1] + self.sides[j][0] + self.pair_value.get((i, j), 0.0)

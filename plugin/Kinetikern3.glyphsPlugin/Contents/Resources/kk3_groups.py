@@ -4,12 +4,17 @@ kk3_groups — spacing groups.
 
 Glyphs are painted into colour-coded groups. Each group is spaced with its
 own Looseness and kerning force (figures looser, Cyrillic a touch tighter,
-fractions with gentler kerning…), or frozen: its glyphs keep their
-sidebearings and the kerning between them stays as it is, and only the rest of
-the font is spaced around them, or it follows a glyph: its glyphs are spaced
-and kerned like that glyph (the double quotes like the single quote), each
-side like a glyph of its own if need be (left like o, right like n). Glyphs in
-no group follow the main window's settings.
+fractions with gentler kerning…), or spaced symmetrically: the same, with both
+sidebearings of each glyph equal (A, O, o, v…), or frozen: its glyphs keep
+their sidebearings and the kerning between them stays as it is, and only the
+rest of the font is spaced around them, or left alone: frozen, and never
+kerned either (no new kerning with any glyph, no kerning group), or it follows
+a glyph: its glyphs are spaced and kerned like that glyph (the double quotes
+like the single quote), each side like a glyph of its own if need be (left
+like o, right like n). Glyphs in no group follow the main window's settings.
+
+symmetric_glyphs() finds the glyphs whose left and right profiles mirror each
+other, for a Symmetric group (or a Leave alone one).
 
 With "Match the frozen spacing" on, the main Looseness is first moved to the
 frozen glyphs' own tightness (the engine fits it on their current
@@ -35,7 +40,12 @@ LEGACY_USERDATA_KEY = "com.mirkovelimirovic.Kinetikern2.spacingGroups"
 MODE_SPACE = "space"
 MODE_FREEZE = "freeze"
 MODE_FOLLOW = "follow"
-MODES = (MODE_SPACE, MODE_FREEZE, MODE_FOLLOW)
+MODE_SYMMETRIC = "symmetric"  # spaced as MODE_SPACE, with both sidebearings of each glyph equal
+MODE_LEAVE = "leave"  # frozen, and never kerned: no new kerning, no kerning group
+MODES = (MODE_SPACE, MODE_FREEZE, MODE_FOLLOW, MODE_SYMMETRIC, MODE_LEAVE)
+# the order and words of the Spacing Groups window's Mode menu
+MODE_MENU = ((MODE_SPACE, "Space"), (MODE_SYMMETRIC, "Space symmetrically"), (MODE_FREEZE, "Freeze"),
+             (MODE_LEAVE, "Leave alone"), (MODE_FOLLOW, "Follow a glyph"))
 
 # kk3_bridge's: no side of its own to follow, and what a side that follows takes from its glyph
 NONE = 0xFFFFFFFF
@@ -68,13 +78,25 @@ class SpacingGroup(object):
 
     @property
     def frozen(self):
-        return self.mode == MODE_FREEZE
+        """Its glyphs keep their sidebearings and groups (Freeze, Leave alone)."""
+        return self.mode in (MODE_FREEZE, MODE_LEAVE)
+
+    @property
+    def kerned(self):
+        """Its glyphs take part in kerning (all but Leave alone)."""
+        return self.mode != MODE_LEAVE
+
+    @property
+    def symmetric(self):
+        return self.mode == MODE_SYMMETRIC
 
     @property
     def follows(self):
         return self.mode == MODE_FOLLOW
 
     def describe(self):
+        if self.mode == MODE_LEAVE:
+            return "left alone: not spaced, not kerned"
         if self.frozen:
             return "frozen"
         if self.follows:
@@ -90,7 +112,7 @@ class SpacingGroup(object):
             elif not self.follow_spacing:
                 text += ", kerning only"
             return text
-        parts = []
+        parts = ["both sides equal"] if self.symmetric else []
         if abs(self.looseness) > 1e-6:
             parts.append("Looseness %+.2f" % self.looseness)
         if abs(self.force - 100.0) > 1e-6:
@@ -195,22 +217,30 @@ class GroupSet(object):
         return not self.groups or not self.members
 
     def frozen_names(self):
+        """The glyphs that keep their sidebearings and groups (Freeze and Leave alone groups)."""
         frozen = set(g.gid for g in self.groups if g.frozen)
         return set(n for n, gid in self.members.items() if gid in frozen)
+
+    def unkerned_names(self):
+        """The glyphs of Leave alone groups: never kerned (the window leaves them out of every solve's kerning)."""
+        left = set(g.gid for g in self.groups if not g.kerned)
+        return set(n for n, gid in self.members.items() if gid in left)
 
     def opts_for(self, names):
         """Per-glyph engine options for the snapshot's glyph order, as
         kk3_bridge.pack_glyph_opts takes them: (frozen, Looseness offset,
         force multiplier, fit group 0, the glyph index its left side is like,
         the one its right side is like (NONE: its own), FOLLOW_SPACING |
-        FOLLOW_KERNING); None when no group changes anything. A Follow
-        group's glyph that is not among `names` (or not spaced) is followed
-        by no side, and that glyph itself keeps its own sides."""
+        FOLLOW_KERNING, symmetric); None when no group changes anything. A
+        Follow group's glyph that is not among `names` (or not spaced) is
+        followed by no side, and that glyph itself keeps its own sides. A
+        Leave alone group's glyphs are frozen here; the window also leaves
+        them out of the kerning (unkerned_names)."""
         if self.is_empty():
             return None
         by_id = dict((g.gid, g) for g in self.groups)
         index = dict((name, i) for i, name in enumerate(names))
-        plain = (False, 0.0, 1.0, 0, NONE, NONE, 0)
+        plain = (False, 0.0, 1.0, 0, NONE, NONE, 0, False)
         out = []
         effective = False
         for i, name in enumerate(names):
@@ -225,10 +255,10 @@ class GroupSet(object):
                 if not what or (like_l == NONE and like_r == NONE):
                     like_l = like_r = NONE
                     what = 0
-                o = (False, 0.0, 1.0, 0, like_l, like_r, what)
+                o = (False, 0.0, 1.0, 0, like_l, like_r, what, False)
             else:
                 o = (g.frozen, 0.0 if g.frozen else g.looseness, 1.0 if g.frozen else max(0.0, g.force / 100.0),
-                     0, NONE, NONE, 0)
+                     0, NONE, NONE, 0, g.symmetric)
             effective = effective or o != plain
             out.append(o)
         return out if effective else None
@@ -520,3 +550,117 @@ def sections(entries):
         return (rank, key)
 
     return [(k, out[k]) for k in sorted(out, key=order)]
+
+
+# ------------------------------------------------------------ symmetric glyphs
+SYMMETRY_ROWS = 48  # heights at which the two profiles are compared
+SYMMETRY_MEAN = 0.010  # their mean difference may be up to this share of the em...
+SYMMETRY_MAX = 0.025  # ...and none of them more than this
+
+
+def _flatten(contour, steps=8):
+    """A closed contour of (x, y, kind) points (kk3_snapshot.bezier_contours:
+    kind 2 off-curve) as a polygon [(x, y)]: line segments as they are,
+    quadratic and cubic ones in `steps` pieces."""
+    n = len(contour)
+    start = next((k for k in range(n) if contour[k][2] != 2), None)
+    if start is None:
+        return [(p[0], p[1]) for p in contour]
+    out = []
+    p0 = contour[start]
+    out.append((p0[0], p0[1]))
+    offs = []
+    for j in range(1, n + 1):
+        p = contour[(start + j) % n]
+        if p[2] == 2:
+            offs.append(p)
+            continue
+        if len(offs) == 1:  # quadratic
+            (cx, cy), (x0, y0) = offs[0][:2], out[-1]
+            for s in range(1, steps + 1):
+                t = s / float(steps)
+                u = 1.0 - t
+                out.append((u * u * x0 + 2 * u * t * cx + t * t * p[0], u * u * y0 + 2 * u * t * cy + t * t * p[1]))
+        elif len(offs) == 2:  # cubic
+            (ax, ay), (bx, by), (x0, y0) = offs[0][:2], offs[1][:2], out[-1]
+            for s in range(1, steps + 1):
+                t = s / float(steps)
+                u = 1.0 - t
+                out.append((u ** 3 * x0 + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * p[0],
+                            u ** 3 * y0 + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * p[1]))
+        else:  # a line, or a run of off-curves taken as a polyline
+            out.extend((q[0], q[1]) for q in offs)
+            out.append((p[0], p[1]))
+        offs = []
+    return out
+
+
+def profiles(contours, rows=SYMMETRY_ROWS):
+    """(left, right) profiles of a glyph's outline: at `rows` heights between
+    its lowest and highest ink, how far in from the left and from the right
+    edge of its ink the outline starts (None at a height with no ink); None
+    without ink."""
+    polys = [_flatten(c) for c in contours if len(c) >= 2]
+    pts = [p for poly in polys for p in poly]
+    if not pts:
+        return None
+    x0 = min(p[0] for p in pts)
+    x1 = max(p[0] for p in pts)
+    y0 = min(p[1] for p in pts)
+    y1 = max(p[1] for p in pts)
+    if y1 - y0 <= 0 or x1 - x0 <= 0:
+        return None
+    dy = (y1 - y0) / float(rows)
+    lo = [None] * rows
+    hi = [None] * rows
+    for poly in polys:
+        m = len(poly)
+        for k in range(m):
+            ax, ay = poly[k]
+            bx, by = poly[(k + 1) % m]
+            if ay == by:
+                continue
+            ylo, yhi = (ay, by) if ay < by else (by, ay)
+            # the rows whose height y0 + (r + 0.5) * dy this segment crosses
+            r0 = max(0, int((ylo - y0) / dy - 0.5) + 1 if (ylo - y0) / dy - 0.5 >= 0 else 0)
+            r1 = min(rows - 1, int((yhi - y0) / dy - 0.5))
+            for r in range(r0, r1 + 1):
+                y = y0 + (r + 0.5) * dy
+                if y < ylo or y >= yhi:
+                    continue
+                x = ax + (bx - ax) * (y - ay) / (by - ay)
+                if lo[r] is None or x < lo[r]:
+                    lo[r] = x
+                if hi[r] is None or x > hi[r]:
+                    hi[r] = x
+    left = [None if v is None else v - x0 for v in lo]
+    right = [None if v is None else x1 - v for v in hi]
+    return left, right
+
+
+def is_symmetric(contours, upm, mean=SYMMETRY_MEAN, most=SYMMETRY_MAX):
+    """True when a glyph's left and right profiles mirror each other: what the
+    eye sees of it from either side is the same (A, H, O, o, v, x…; a serif
+    A with a thin and a thick diagonal too, when its outer edges match)."""
+    p = profiles(contours)
+    if p is None:
+        return False
+    diffs = [abs(a - b) for a, b in zip(*p) if a is not None and b is not None]
+    if len(diffs) < SYMMETRY_ROWS // 4:
+        return False
+    upm = float(upm) or 1000.0
+    return sum(diffs) / len(diffs) <= mean * upm and max(diffs) <= most * upm
+
+
+def symmetric_glyphs(snapshot, names=None):
+    """The glyphs of the snapshot's spacing set (or of `names`) whose outlines
+    are symmetric left to right (is_symmetric), in its order. An italic master
+    read along its slant is compared in that upright frame."""
+    out = []
+    wanted = set(names) if names is not None else None
+    for spec in getattr(snapshot, "specs", ()):
+        if wanted is not None and spec.name not in wanted:
+            continue
+        if spec.contours and is_symmetric(spec.contours, snapshot.upm):
+            out.append(spec.name)
+    return out

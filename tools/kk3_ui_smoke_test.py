@@ -1691,7 +1691,16 @@ class SmokeTest(object):
         rep.check(set(getattr(snap, "pinned", ())) == pinned, "snapshot: right-to-left, joining and box-drawing "
                   "glyphs keep their sidebearings", "%d pinned, %d expected" % (len(getattr(snap, "pinned", ())),
                                                                                 len(pinned)))
-        rules = expected_rules(font, snap.names, mid, pinned)
+        # tabular glyphs (tabular figures by suffix, or default figures of one width) with ink are left as they
+        # are: both sides fixed at their current values, not kerned, their advance not balanced
+        figs = [n for n in self.ks.DEFAULT_FIGURES if n in snap.index]
+        one_width = len(figs) >= 5 and len(set(int(round(font.glyphs[n].layers[mid].width)) for n in figs)) == 1
+        tabular = set(figs if one_width else ()) | set(n for n in snap.names if "." in n and self.ks.is_tabular(n))
+        untouched = set(n for n in tabular if font.glyphs[n].layers[mid]._outline.ink) - pinned
+        rep.check(set(getattr(snap, "untouched", ())) == untouched, "snapshot: tabular glyphs are left as they are",
+                  "%d untouched, %d expected: %s" % (len(getattr(snap, "untouched", ())), len(untouched),
+                                                     " ".join(sorted(untouched)[:10])))
+        rules = expected_rules(font, snap.names, mid, pinned | untouched)
         follow = (kb.RULE_FOLLOW_SAME, kb.RULE_FOLLOW_OPPOSITE)
         bad = {}
 
@@ -1710,8 +1719,15 @@ class SmokeTest(object):
             if spec.script != want.script:
                 wrong("script", name, spec.script, want.script)
             flags = kb.GLYPH_KERN | kb.GLYPH_RTL | kb.GLYPH_FIXED_ADVANCE
-            if spec.flags & flags != want.flags & flags:
-                wrong("flags", name, spec.flags & flags, want.flags & flags)
+            want_flags = want.flags & flags
+            if name in tabular:
+                # not balanced in its advance (tabular glyphs are not kept-advance glyphs), and not kerned if left as
+                # it is
+                want_flags &= ~kb.GLYPH_FIXED_ADVANCE
+                if name in untouched:
+                    want_flags &= ~kb.GLYPH_KERN
+            if spec.flags & flags != want_flags:
+                wrong("flags", name, spec.flags & flags, want_flags)
             keys = ((kb.GLYPH_LEFT_KEY if glyph.leftKerningGroup == name else 0) |
                     (kb.GLYPH_RIGHT_KEY if glyph.rightKerningGroup == name else 0))
             if spec.flags & (kb.GLYPH_LEFT_KEY | kb.GLYPH_RIGHT_KEY) != keys:
@@ -1750,9 +1766,11 @@ class SmokeTest(object):
             rep.check(not rows, "snapshot: %s of every glyph" % field,
                       ("%d wrong, e.g. %s" % (len(rows), "; ".join(rows[:4]))) if rows else
                       ("%d aligned composites, %d keyed glyphs" % (aligned, keyed) if field == "metric rules" else ""))
-        fixed = set(s.name for s in expected if s.flags & kb.GLYPH_FIXED_ADVANCE)
-        rep.check(set(snap.fixed) == fixed, "snapshot: tabular figures keep their advance",
-                  "%d fixed: %s" % (len(snap.fixed), " ".join(sorted(snap.fixed)[:10])))
+        fixed = set(s.name for s in expected if s.flags & kb.GLYPH_FIXED_ADVANCE) - tabular
+        rep.check(set(snap.fixed) == fixed and set(snap.tabular) == tabular,
+                  "snapshot: width-keyed glyphs keep their advance; tabular figures are tabular",
+                  "%d fixed: %s; %d tabular: %s" % (len(snap.fixed), " ".join(sorted(snap.fixed)[:10]),
+                                                    len(snap.tabular), " ".join(sorted(snap.tabular)[:10])))
 
     # 3. settings while a slow preview runs
     def check_punctuation_lookups(self):
@@ -1920,7 +1938,7 @@ class SmokeTest(object):
             rep.info("spaces in step: the mock font lacks a punctuation or figure space, not checked")
             return
         metrics = {period: (0, 0), zero: (0, 0)}
-        tab = ka._spaces_in_step(font, mid, cm, metrics, set(), snap.fixed)
+        tab = ka._spaces_in_step(font, mid, cm, metrics, set(), set(snap.fixed) | set(snap.tabular))
         prop = ka._spaces_in_step(font, mid, cm, metrics, set(), ())
         kept = ka._spaces_in_step(font, mid, cm, metrics, set([period, zero]), ())
         rep.check(tab == {space: period} and prop == {space: period, fspace: zero} and kept == {},
@@ -2218,6 +2236,7 @@ class SmokeTest(object):
 
     # 2c. the exception tolerance; a spacing group that follows a glyph (kinetikern2#16)
     def check_exceptions_and_follow(self):
+        import kk3_groups as kg
         rep, ui, win = self.report, self.ui, self.win
         snap = win.snapshot
         timeout = self.args.timeout
@@ -2254,9 +2273,9 @@ class SmokeTest(object):
         # a group of the double quote, in Follow mode, like the single quote
         gw.grid.selection = set([double])
         self.act("New Group", gw.w.addGroup.getNSButton().performClick_, None)
-        seg = gw.w.mode.getNSSegmentedButton()
-        seg.setSelectedSegment_(2)
-        self.act("Follow mode", seg.sendAction_to_, seg.action(), seg.target())
+        pop = gw.w.mode.getNSPopUpButton()
+        pop.selectItemAtIndex_([m for m, _label in kg.MODE_MENU].index(kg.MODE_FOLLOW))
+        self.act("Follow mode", pop.sendAction_to_, pop.action(), pop.target())
         rep.check(gw.w.likeLeft.getNSTextField().isHidden() is False and gw.w.loose.getNSSlider().isHidden(),
                   "Follow mode shows the glyph fields in place of the sliders")
         preview("Left side like", enter_into, gw.w.likeLeft.getNSTextField(), single)

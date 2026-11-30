@@ -1071,7 +1071,8 @@ class Planner(_Stepper):
             follow = dict((k, v) for k, v in follow.items() if k not in frozen_names)
         # 8. blank spaces that keep their glyph's advance
         char_map = getattr(snapshot, "char_map", {})
-        spaces = _spaces_in_step(font, mid, char_map, metrics, keep_width, getattr(snapshot, "fixed", ()))
+        spaces = _spaces_in_step(font, mid, char_map, metrics, keep_width,
+                                 set(getattr(snapshot, "fixed", ())) | set(getattr(snapshot, "tabular", ())))
         notes = dict((char_map.get(space_ch), (line, words)) for space_ch, _g, line, words in SPACES_IN_STEP)
         # the word space (and a no-break space as wide): a share of the n's advance as this Apply leaves it
         n_after = None

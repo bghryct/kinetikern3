@@ -64,6 +64,7 @@ PARAM_FIT_FONT = 256
 FIT_FOLLOW = 0x100
 
 GLYPHOPT_FROZEN = 1
+GLYPHOPT_SYMMETRIC = 2  # both sidebearings equal (their mean once Pass 1 has them)
 # KK3GlyphOpt.follow: the sides take the sidebearings of the glyphs they follow / kern as those glyphs do
 GLYPHOPT_FOLLOW_SPACING = 1
 GLYPHOPT_FOLLOW_KERNING = 2
@@ -106,6 +107,8 @@ FEATURE_FONT_FIT = 8192
 FEATURE_FOLLOW = 16384
 # the tightness of capitals to lowercase (KK3Params.cap_lower, lower_cap)
 FEATURE_CASE_PAIRS = 32768
+# glyphs spaced with both sidebearings equal (GLYPHOPT_SYMMETRIC: a Symmetric spacing group)
+FEATURE_SYMMETRIC = 65536
 
 # kk3_prepare_start3 flags: keep joins (else space joined letters)
 PREPARE_KEEP_JOINS = 1
@@ -389,14 +392,14 @@ class InputPacker(object):
 
 
 def pack_glyph_opts(opts):
-    """[(frozen, looseness offset, intensity multiplier[, fit group[, left side like, right side like, follow]]])]
-    → a KK3GlyphOpt array. The sides follow glyph indices (NONE: their own); follow is GLYPHOPT_FOLLOW_SPACING |
-    GLYPHOPT_FOLLOW_KERNING."""
+    """[(frozen, looseness offset, intensity multiplier[, fit group[, left side like, right side like, follow[,
+    symmetric]]]])] → a KK3GlyphOpt array. The sides follow glyph indices (NONE: their own); follow is
+    GLYPHOPT_FOLLOW_SPACING | GLYPHOPT_FOLLOW_KERNING; symmetric: both sides equal (GLYPHOPT_SYMMETRIC)."""
     arr = (KK3GlyphOpt * max(len(opts), 1))()
     for k, o in enumerate(opts):
-        frozen, loose, inten, fit, like_l, like_r, follow = \
-            (tuple(o) + (False, 0.0, 1.0, 0, NONE, NONE, 0)[len(tuple(o)):])[:7]
-        arr[k].flags = GLYPHOPT_FROZEN if frozen else 0
+        frozen, loose, inten, fit, like_l, like_r, follow, symmetric = \
+            (tuple(o) + (False, 0.0, 1.0, 0, NONE, NONE, 0, False)[len(tuple(o)):])[:8]
+        arr[k].flags = (GLYPHOPT_FROZEN if frozen else 0) | (GLYPHOPT_SYMMETRIC if symmetric else 0)
         arr[k].fit_group = int(fit or 0)
         arr[k].looseness = float(loose or 0.0)
         arr[k].intensity = 1.0 if inten is None else float(inten)

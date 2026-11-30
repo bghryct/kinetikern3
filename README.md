@@ -121,8 +121,18 @@ Added with the Glyphs 4 port:
 
 | Request | In Kinetikern3 |
 |---|---|
-| OpenType feature toggles in the preview | **Features…** beside the sample text: the sample is set with the font's features as an Edit tab sets it (Glyphs' own feature composer), so both panes show small caps, old-style figures, case forms, fractions or a stylistic set, and the preview spaces and kerns those glyphs (see *OpenType features*). |
+| OpenType feature toggles in the preview | **OpenType Features…** above the panes, in the View row: the sample is set with the font's features as an Edit tab sets it (Glyphs' own feature composer), so both panes show small caps, old-style figures, case forms, fractions or a stylistic set, and the preview spaces and kerns those glyphs (see *OpenType features*). |
 | Set the word space, or the space character alone, as you want | **Word space ▸ Set to a width** in the Categories window: a width in font units or as a percentage of the n's advance; **The no-break space too** off changes the space character alone (see *The word space*). |
+
+From testing on a four-master grotesk and a two-master display serif:
+
+| Feedback | In Kinetikern3 |
+|---|---|
+| Tabular figures got kerning groups | **Tabular glyphs** are left as they are: sidebearings, advance and groups stay, and they are never kerned (see *Tabular glyphs*). |
+| Symmetric letters (A, O, o, v) got different sidebearings | **Space symmetrically**, a spacing-group mode: each glyph's two sides equal. **Symmetric glyphs** in the Spacing Groups window selects them (see *Spacing groups*). |
+| A group of glyphs not to touch at all | **Leave alone**, a spacing-group mode: frozen, and never kerned either. |
+| Spacing a monospaced design | **Monospaced**: every advance stays, each glyph is balanced in it, nothing is kerned (see *Monospaced designs*). |
+| Non-exporting glyphs got no kerning | **Non-exporting glyphs** reads them too. |
 
 ## Glyphs 4
 
@@ -238,7 +248,7 @@ other two.
 | **Apply to Font** | Plans the writes, asks once in a dialog that lists what will change, then writes in slices with a progress bar. |
 | **Revert Last Apply** | Puts the kerning, groups and sidebearings back as they were before the last Apply. |
 | **Categories…** | Opens *Tightness by Category* (see below): a Looseness for each category, capitals to lowercase (and lowercase to capitals), Keep the font's fit, Stay close to the font's spacing, the word space (also set to a width of your own). Its title counts the adjustments in use: *Categories (2)…*. |
-| **Features…** | Beside the sample text: the OpenType features the sample is set with (see *OpenType features* below). The tags switched on show beside it and in the panes' captions; its title counts them: *Features (2)…*. |
+| **OpenType Features…** | Above the panes, in the View row: the OpenType features the sample is set with (see *OpenType features* below). The tags switched on show in the panes' captions, and the button counts them: *OpenType Features (2)…*. |
 | **⋯** | Copy Settings, Paste Settings, Save Settings…, Load Settings…, Reset Settings (see *Settings* below). |
 | **Spacing Groups…** | Opens the group picker (see *Spacing groups* below): freeze parts of the font, or space them with their own Looseness and kerning force. |
 | **Pairs…** | Opens the Pairs window (see *Pairs, loosest to tightest* below). |
@@ -247,9 +257,11 @@ other two.
 | **Harness…** | Opens the Designer Harness window: the pairs the harness changes most, drawn with and without it. |
 | **Punctuation** | Punctuation by convention (see below), on by default: each punctuation mark's sides set the way designers of well-spaced fonts set them, and each mark kerned with its own share of what its shape suggests: every mark Latin text uses (guillemets, low quotes, ¡ ¿, § ¶ † ‡…) and the symbols that sit with figures ($ € £ # + × …). A mark's case form takes its base mark's sides. Off: punctuation is spaced and kerned from its shape alone, and the designer harness leaves it alone too. |
 | **Small caps** | Small caps by convention (see *Figures by convention*), on by default: small caps (`a.sc`, `a.smcp`, `A.c2sc`, accented ones by their letter) spaced the way designers space them beside the capitals they follow. The model is already about as close to them as to the lowercase, so the gain is small. |
-| **Figures** | Figures by convention (see below), on by default: proportional figures (the default ones, or `.lf` / `.pnum` forms) spaced the way designers space them. From their shapes alone the model sets them 6–26 units per side too tight. Tabular figures keep their widths either way. Also what goes with figures: old-style figures, fractions (precomposed, and the numerators and denominators of a typed one), superscripts, subscripts and ordinals. |
+| **Figures** | Figures by convention (see below), on by default: proportional figures (the default ones, or `.lf` / `.pnum` forms) spaced the way designers space them. From their shapes alone the model sets them 6–26 units per side too tight. Tabular figures are left as they are either way (*Tabular glyphs* below). Also what goes with figures: old-style figures, fractions (precomposed, and the numerators and denominators of a typed one), superscripts, subscripts and ordinals. |
 | **Conventions** | **Automatic** (default), **Text faces**, **Display** or **Handwriting**. Sets the punctuation's conventions, the harness's punctuation, and how far a capital reaches over its neighbour (see *Conventions and Pass 2's pair classes* below). Automatic follows handwriting for a connected script or a master whose stems lean without an italic angle, else text faces. |
 | **Connected script** | For scripts whose letters join (see *Connected scripts* below): finds the joins in the master's own spacing and kerning. A font whose letters do not join is spaced as usual, so it is on by default. The menu beside it: **Keep joins** (default) keeps every joining side's sidebearing and the master's kerning between two joining sides, so every join stays as drawn and the rest of the font is spaced around the letters; **Space joined letters** spaces the letter bodies without their join strokes and lets two joining letters overlap with no kerning (joins can break; Joins… counts them). A design whose glyphs touch by construction (a line or a grid through every glyph) keeps every side that touches. |
+| **Monospaced** | For a monospaced design: the master is read again, every glyph keeps its advance and is balanced in it, and nothing is kerned (see *Monospaced designs* below). Off by default; the status line suggests it when 80 % or more of the glyphs share one advance. |
+| **Non-exporting glyphs** | Reads the master's non-exporting glyphs too: they are spaced and kerned like the rest, the sample text reaches them by `/name` (they never take a character), and Apply writes them. Off by default. |
 | **Along the italic angle** | On an italic master (italic angle 3° or more, under 60°), measures its spacing along the angle: see *Italics* below. On by default; the checkbox names the master's angle and is disabled for an upright master (and for an angle of 60° or more, an error in the font). On a master that declares no angle but whose stems lean, it reads **Along the N° slant of its stems**, and Spacing QA's rule sets it (*Designs that lean without an italic angle* below); a click overrides the rule for that master. |
 | **Progress bar, Cancel** | Shows the current step: *Reading outlines*, *Phase 1/3: Analyzing SDFs*, *Phase 2/3: Evaluating pairs* (with seconds elapsed in a whole-font run), *Phase 3/3: Grouping & pruning*, *Planning*, *Applying*, *Reverting*. Cancel stops reading, Phase 1, a preview, a whole-font run or the planning of an Apply. Once Apply or Revert has started writing, it runs to the end. |
 
@@ -282,7 +294,7 @@ up before it on the line.
 
 ### OpenType features
 
-**Features…**, beside the sample text, lists the font's substitution
+**OpenType Features…**, above the panes in the View row, lists the font's substitution
 features, each with a switch: small caps, old-style or tabular figures,
 case-sensitive forms, fractions, superscripts, ordinals, ligatures,
 stylistic sets (by their names in the font), Arabic's positional forms.
@@ -377,16 +389,29 @@ settings are saved with the window's others and copied with them.
 ### Spacing groups
 
 **Spacing Groups…** opens a picker that paints glyphs into colour-coded
-groups. A group has its own spacing, is frozen, or follows a glyph:
+groups. A group has its own spacing, its own spacing with both sides equal, is
+frozen, is left alone, or follows a glyph (the **Mode** menu):
 
 - **Space.** The group's glyphs are spaced with a **Looseness offset** from the
   main slider (−1 to +1) and kerned with a **kerning force** (0–300 % of the
   main intensity). Figures can be looser, Cyrillic a touch tighter, fractions
   kerned more gently, all in one run.
+- **Space symmetrically.** As **Space**, and each glyph gets two equal
+  sidebearings: once the engine has its sides, both take their mean, so its
+  advance stays what the spacing gives it and its ink sits centred. Kerning is
+  worked out from the equal sides, and the designer harness's two corrections
+  of the glyph are averaged too. For A, H, O, o, v, x and the other glyphs a
+  designer spaces the same on both sides. A side driven by a metrics key or an
+  aligned component keeps it, and an accented letter that follows its base
+  (Aacute and A) is symmetric with it.
 - **Freeze.** The group's glyphs keep their sidebearings and groups, and the
   kerning *between* frozen glyphs stays exactly as it is. Only the rest of the
   font is spaced and kerned, including against the frozen glyphs. Use it to
   space only the new characters of a finished font.
+- **Leave alone.** Frozen, and never kerned either: its glyphs keep their
+  sidebearings and groups, get no kerning with any glyph and no kerning group,
+  and the kerning they have stays (Replace leaves it). They count toward
+  **Match the frozen spacing** as frozen glyphs do.
 - **Follow.** The group's glyphs are spaced and kerned like a glyph you name:
   **Left side like** and **Right side like** (type a glyph name, or select a
   glyph in the grid and click **Selected**; a side left empty is the glyph's
@@ -409,12 +434,18 @@ The window has three parts:
   Uppercase, Cyrillic · Lowercase…), then figures (tabular, old-style,
   fractions, superiors), punctuation, symbols and marks. Click a section to
   select its glyphs, or Command-click to combine sections. There are also
-  **All / None / Invert**, **Glyphs in no group** and a name filter.
+  **All / None / Invert**, **Glyphs in no group**, **Symmetric glyphs** and a
+  name filter. **Symmetric glyphs** selects the glyphs whose left and right
+  profiles mirror each other (what the eye sees of the glyph from either side
+  is the same, within 1 % of the em on average and 2.5 % at most, at 48
+  heights): check the selection in the grid, then put it into a group that
+  spaces it symmetrically or leaves it alone. An italic master measured along
+  its slant is compared in that upright frame.
 - **Grid.** Every glyph of the master as a tile, like Glyphs' font view, tinted
   with its group's colour; frozen glyphs carry a snowflake. Select with click,
   Shift-click for a range, Command-click to toggle, or drag a rectangle.
-- **Groups.** **New Group**, then name it, pick a colour, choose **Space** or
-  **Freeze** and set its sliders. **Put Selected Glyphs into This Group**
+- **Groups.** **New Group**, then name it, pick a colour, choose its **Mode**
+  and set its sliders. **Put Selected Glyphs into This Group**
   assigns the selection, and **Take Selected Glyphs out of Their Groups** frees
   it. Keep picking until every part of the font has the values you want.
   **By Category** does the picking for the usual cases: the glyphs in no group
@@ -464,6 +495,30 @@ out first, so the list shows what departs from the font's *own* rhythm:
 The engine measures all pairs of a whole font in seconds, off the main
 thread (Arial's 2.3 million: about 20 s); a whole-font scope runs the
 whole-font job first if it has no result yet.
+
+### Tabular glyphs
+
+Tabular figures (`.tf`, `.tosf` and `.tnum` forms, and the default figures
+when they all share one width) are drawn to line up in columns, so
+Kinetikern3 leaves them as they are: their sidebearings and advance stay, they
+get no kerning group and no kerning, and the kerning they have stays (Replace
+leaves it). The status line counts them (Arial: its ten default figures). In a
+master read as **Monospaced** they are balanced in their advance like every
+other glyph.
+
+### Monospaced designs
+
+**Monospaced** (beside the progress bar) reads the master as a monospaced
+design: every glyph keeps its advance, and the engine balances each glyph in
+it, moving it left or right until its optical margins (its sidebearing plus
+the white the disk packing measures on that side) are even, so the rhythm
+evens out from glyph to glyph. Nothing is kerned, no kerning group is made, and
+the font's kerning stays as it is. The Looseness, the categories and the
+conventions do nothing there, as no advance changes; spacing groups still
+apply (a Freeze or Leave alone group keeps its glyphs where they are, a
+symmetric one centres them in their advance). Switching it reads the master
+again. Off by default: the status line suggests it when 80 % or more of the
+master's glyphs share one advance.
 
 ### Punctuation by convention
 
@@ -615,8 +670,9 @@ figures share one width) and kerned as the model kerns them. Held out, over
 each figure's pairs with figures: the 1 from 37.5 to 26.8, the 2 from 29.1
 to 22.0, the 3 from 28.1 to 21.5, the 7 from 29.5 to 24.4, the 0 from 24.5 to
 21.1. Tabular figures (default figures that share one width, and `.tf`,
-`.tosf` and `.tnum` forms) keep their widths either way: the engine never
-moves a glyph whose advance it keeps. On Tangerine in the self-test the 1
+`.tosf` and `.tnum` forms) are left as they are either way: their
+sidebearings, advance and kerning groups stay, and they are never kerned (see
+*Tabular glyphs* below). On Tangerine in the self-test the 1
 gains 16 and 21 units, the 3 25 and 11.
 
 **Superscripts, subscripts and ordinals** go with the figures, so the
@@ -1112,9 +1168,11 @@ gave −6.00 (the limit) measured upright and −0.06 along the angle.
     auto-aligned component are refreshed by Glyphs (`syncMetrics`,
     `alignComponents`). The engine solved with those same rules, so the
     kerning fits the spacing the font really gets.
-  * **Keeping their advance:** tabular figures, glyphs with a width metrics
-    key, and the glyphs those keys follow. The designer harness leaves their
-    sides alone too.
+  * **Keeping their advance:** glyphs with a width metrics key, and the
+    glyphs those keys follow (every glyph of a master read as monospaced). The
+    engine balances them in their advance; the designer harness leaves their
+    sides alone.
+  * **Tabular glyphs:** left as they are (see *Tabular glyphs*).
   * **Untouched:** right-to-left glyphs, glyphs of joining scripts (Mongolian,
     Devanagari, Bengali, Gurmukhi and a few others) and box-drawing
     characters keep their sidebearings, and none of them is kerned.
@@ -1598,13 +1656,28 @@ in Glyphs' import):
    that change it on together, both panes must show the substituted glyphs
    and the preview must space and kern them. With `--features` the font must
    have features that change the sample. It saves `features.png`.
-10. Tests spacing groups that follow a glyph: the double quote like the single
+10. Checks, after the whole-font Apply of step 4, that every tabular glyph
+    (Arial's ten default figures) has its sidebearings, advance and kerning
+    groups as before, that nothing was planned for it, and that the result
+    kerned none of them.
+11. Tests spacing groups that follow a glyph: the double quote like the single
    quote, and a letter's right side like another letter's (two whose classes
    differ). The preview must space and kern each exactly as its glyph with
    every glyph of the sample; after Apply the font must give it that glyph's
    sidebearings, kerning groups and kerning (the effective value of every pair
    with the sample's glyphs); Revert must put the font back exactly.
-11. Saves `window.png` and `selftest.json`, then quits.
+12. Tests spacing groups that space symmetrically or leave their glyphs
+    alone, as a user sets them in the Spacing Groups window: **Symmetric
+    glyphs** must select the symmetric glyphs (never an L, P, F, b or r); a
+    group in **Space symmetrically** takes them, one in **Leave alone** takes L
+    and r. The preview must give every symmetric glyph of the sample two equal
+    sides and kern no glyph left alone, whose sides stay; Apply must write the
+    symmetric glyphs' sides equal to the unit and leave the left-alone glyphs'
+    sides, groups and kerning as they were; Revert must put the font back.
+13. Tests **Monospaced**: switched on, the master is read again, every glyph
+    keeps its advance, and nothing is kerned; switched off, it is read as
+    before.
+14. Saves `window.png` and `selftest.json`, then quits.
 
 Results of the Glyphs 4 port (22 November 2026, macOS 26, 13 threads):
 **PASSED** in Glyphs 4.2 (4205) and in Glyphs 3.5.1 (3536):
@@ -1619,6 +1692,24 @@ Kinetikern3's pane, 30 % of the n (1145.5) as 344; Apply sets the space
 569 → 455 and Revert puts back 569. Compiling the features takes 34–49 ms
 for Trattatello and 0.8–0.9 s for Arial. `tools/kk3_ui_smoke_test.py`: 146
 passed, 0 failed.
+
+Results of tabular glyphs, the symmetric and left-alone groups and Monospaced
+(30 November 2026): **PASSED** in Glyphs 4.2 (4205 and 4206) and Glyphs 3.5.1:
+
+- **Arial** with `--groups`, in both: the ten tabular default figures as they
+  were after the whole-font Apply, never kerned; **Symmetric glyphs** finds
+  465 glyphs (H, O, o, V, v, X, x, A…, never L, P, F, b or r), and the
+  sample's get equal sides in the preview and, after Apply, in the font; L and
+  r left alone, with their sides, groups and kerning as they were; Revert
+  exact; **Monospaced**: 2,674 advances kept, nothing kerned (i +138/+138, W
+  +25/+23).
+- **Trattatello** with `--features`, in Glyphs 4: a calligraphic face, so
+  **Symmetric glyphs** finds 4 glyphs and no letter; H, O, o and n put into a
+  symmetric group get equal sides; **Monospaced**: 1,499 advances kept,
+  nothing kerned.
+
+`tools/kk3_ui_smoke_test.py`: 145 passed, 0 failed; the engine's tests
+(`cargo test --release`): 68 passed.
 
 `./build.sh --verify FONT --connected` adds a connected-script stage after
 the harness (FONT must be a connected script; an OFL script from Google

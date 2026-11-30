@@ -152,6 +152,9 @@ pub const PARAM_FIT_FONT: u32 = 256;
 /// `KK3GlyphOpt.flags`: keep the glyph's sidebearings, and never kern a pair
 /// of two frozen glyphs.
 pub const GLYPHOPT_FROZEN: u32 = 1;
+/// `KK3GlyphOpt.flags`: space the glyph with both sidebearings equal (their
+/// mean once Pass 1 has them: the advance stays, the ink is centred).
+pub const GLYPHOPT_SYMMETRIC: u32 = 2;
 
 /// Per-solve options of one glyph (`kk3_solve_start2`): its spacing group.
 #[repr(C)]
@@ -1322,6 +1325,7 @@ pub unsafe extern "C" fn kk3_solve_start2(
                     follow_left: o.follow_left,
                     follow_right: o.follow_right,
                     follow: o.follow & (GLYPHOPT_FOLLOW_SPACING | GLYPHOPT_FOLLOW_KERNING),
+                    symmetric: o.flags & GLYPHOPT_SYMMETRIC != 0,
                 })
                 .collect();
             p.glyph_opts = Some(Arc::new(v));
@@ -1382,6 +1386,7 @@ pub unsafe extern "C" fn kk3_solve_start4(
                     follow_left: o.follow_left,
                     follow_right: o.follow_right,
                     follow: o.follow & (GLYPHOPT_FOLLOW_SPACING | GLYPHOPT_FOLLOW_KERNING),
+                    symmetric: o.flags & GLYPHOPT_SYMMETRIC != 0,
                 })
                 .collect();
             p.glyph_opts = Some(Arc::new(v));
@@ -1597,10 +1602,11 @@ pub unsafe extern "C" fn kk3_measure(
 /// 16384 sides that follow another glyph's spacing and kerning
 /// (`KK3GlyphOpt.follow_left`, `follow_right`, `follow`) and the exception
 /// tolerance (`KK3Params.exception_tolerance`), 32768 the tightness of
-/// capitals to lowercase (`KK3Params.cap_lower`, `lower_cap`).
+/// capitals to lowercase (`KK3Params.cap_lower`, `lower_cap`), 65536 glyphs
+/// spaced with both sidebearings equal (`GLYPHOPT_SYMMETRIC`).
 #[no_mangle]
 pub extern "C" fn kk3_features() -> u32 {
-    65535
+    131071
 }
 
 /// The glyphs `kk3_stem_slant` reads, by name, space separated and in its

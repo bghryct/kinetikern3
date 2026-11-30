@@ -587,9 +587,21 @@ class Snapshot(object):
         self.left_group_members = {}  # group name → spacing glyphs in it
         self.right_group_members = {}
         self.char_map = {}
+        # the glyphs the sample text can name and the panes draw: the exporting ones, and the non-exporting ones
+        # when they are read too (SnapshotReader's non_exporting; those are listed in `non_exporting` as well)
         self.export_names = set()
+        self.non_exporting = set()
         self.space_name = None
-        self.fixed = set()
+        self.fixed = set()  # glyphs whose advance stays (width keys; every glyph of a monospaced reading)
+        # tabular glyphs (tabular figures by suffix, or default figures that share one width): left as they are,
+        # sidebearings, advance and groups, and never kerned (`untouched`), unless the master is read monospaced
+        self.tabular = set()
+        self.untouched = set()
+        # read as a monospaced design: every glyph keeps its advance and is balanced in it, nothing is kerned
+        self.monospace = False
+        # the share of the spacing glyphs that have the commonest advance, and that advance (a monospaced design: 1)
+        self.monospace_share = 0.0
+        self.common_advance = None
         self.metrics_keyed = set()  # spacing glyphs with a metrics key on this master
         self.aligned = set()  # auto-aligned composites
         self.pinned = set()  # glyphs that keep their sidebearings (keeps_sidebearings)
@@ -726,7 +738,8 @@ class SnapshotReader(object):
     LIST_SHARE = 0.08  # progress shares of passes 1 and 2 (pass 3 has the rest)
     READ_SHARE = 0.9
 
-    def __init__(self, font, master, keep_figure_widths=True, along_slant=True, stem_slant=0.0, only=None):
+    def __init__(self, font, master, keep_figure_widths=True, along_slant=True, stem_slant=0.0, only=None,
+                 monospace=False, non_exporting=False):
         """`stem_slant`: tan of the slant the master's stems show (stem_slant),
         measured along with `along_slant` where it declares no italic angle;
         `only`: the names of the spacing glyphs to read (None: every one)."""
@@ -740,6 +753,8 @@ class SnapshotReader(object):
         self._snap.set_slant(along_slant, stem_slant)
         self._only = frozenset(only) if only is not None else None
         self._keep_figure_widths = keep_figure_widths
+        self._snap.monospace = bool(monospace)
+        self._non_exporting = bool(non_exporting)  # non-exporting glyphs are spaced and kerned too
         self._pass = 1
         self._pos = 0
         self._glyphs = None
@@ -797,12 +812,16 @@ class SnapshotReader(object):
         while i < n:
             glyph = glyphs[i]
             i += 1
-            if glyph.export:
+            exporting = bool(glyph.export)
+            if exporting or self._non_exporting:
                 name = str(glyph.name)
                 snap.export_names.add(name)
                 cps = _codepoints(glyph)
-                for cp in cps:
-                    snap.char_map.setdefault(chr(cp), name)
+                if exporting:
+                    for cp in cps:
+                        snap.char_map.setdefault(chr(cp), name)
+                else:
+                    snap.non_exporting.add(name)  # by its /name only: it never takes a character
                 if cps:
                     snap._unicode_of[name] = cps[0]
                 if name == "space":
@@ -915,7 +934,18 @@ class SnapshotReader(object):
     def _resolve(self, deadline):
         snap = self._snap
         if self._pos == 0:
+            snap.tabular = self._tabular()
             snap.fixed = self._fixed_advances()
+            widths = {}
+            for name in snap.names:
+                info = snap.infos[name]
+                if not info.empty:
+                    w = int(round(info.width))
+                    widths[w] = widths.get(w, 0) + 1
+            if widths:
+                common = max(widths, key=lambda w: widths[w])
+                snap.common_advance = common
+                snap.monospace_share = widths[common] / float(sum(widths.values()))
         n = len(snap.names)
         i = self._pos
         while i < n:
@@ -926,22 +956,32 @@ class SnapshotReader(object):
         self._pos = i
         return i >= n
 
-    def _fixed_advances(self):
-        """Glyphs whose advance stays: tabular figures (by suffix, or the
-        default figures when they all share one width), every glyph with a
-        width metrics key, and the glyphs such keys follow. Kinetikern3 does
-        not evaluate width keys: with both ends of a key keeping their
-        advance, the key stays true (plus "=zero" keeps zero's width) and
-        Apply never writes a right side that Glyphs' next metrics update
-        would take back."""
+    def _tabular(self):
+        """Tabular glyphs: tabular figures by suffix (.tf, .tosf, .tnum), and
+        the default figures when they all share one width."""
         snap = self._snap
-        fixed = set()
+        tabular = set()
         if self._keep_figure_widths:
             figures = [n for n in DEFAULT_FIGURES if n in snap.index]
             widths = set(int(round(snap.infos[n].width)) for n in figures)
             if len(figures) >= 5 and len(widths) == 1:
-                fixed.update(figures)
-            fixed.update(n for n in snap.names if "." in n and is_tabular(n))
+                tabular.update(figures)
+            tabular.update(n for n in snap.names if "." in n and is_tabular(n))
+        return tabular
+
+    def _fixed_advances(self):
+        """Glyphs whose advance stays and whose white the engine balances in
+        it: every glyph of a master read as monospaced; else every glyph with
+        a width metrics key, and the glyphs such keys follow. Kinetikern3 does
+        not evaluate width keys: with both ends of a key keeping their
+        advance, the key stays true (plus "=zero" keeps zero's width) and
+        Apply never writes a right side that Glyphs' next metrics update
+        would take back. (Tabular glyphs keep their advance as they are, see
+        _resolve_one.)"""
+        snap = self._snap
+        if snap.monospace:
+            return set(snap.names)
+        fixed = set()
         for name in snap.metrics_keyed:
             key = snap.infos[name].width_key
             rule = parse_metrics_key(key)
@@ -960,6 +1000,8 @@ class SnapshotReader(object):
         info = snap.infos[name]
         if name in snap.fixed:
             spec.flags |= kb.GLYPH_FIXED_ADVANCE
+        if snap.monospace:
+            spec.flags &= ~kb.GLYPH_KERN  # monospaced: every advance stays, nothing is kerned
         if info.components:
             base = snap.index.get(info.components[0], kb.NONE)
             spec.base = base if base != i else kb.NONE
@@ -970,6 +1012,15 @@ class SnapshotReader(object):
             # applies side rules to glyphs whose advance it does not keep)
             snap.pinned.add(name)
             spec.flags &= ~kb.GLYPH_FIXED_ADVANCE
+            lsb, rsb = snap.engine_sides(name)
+            _set_rule(spec, True, kb.RULE_FIXED, kb.NONE, lsb)
+            _set_rule(spec, False, kb.RULE_FIXED, kb.NONE, rsb)
+            return
+        if name in snap.tabular and not snap.monospace:
+            # tabular: its sidebearings and advance stay as they are, and it is never kerned (so Apply gives it
+            # no kerning group and no kerning, and leaves the kerning it has)
+            snap.untouched.add(name)
+            spec.flags &= ~(kb.GLYPH_FIXED_ADVANCE | kb.GLYPH_KERN)
             lsb, rsb = snap.engine_sides(name)
             _set_rule(spec, True, kb.RULE_FIXED, kb.NONE, lsb)
             _set_rule(spec, False, kb.RULE_FIXED, kb.NONE, rsb)

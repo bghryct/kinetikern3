@@ -277,6 +277,12 @@ pub struct GlyphOpt {
     /// sidebearing. `FOLLOW_KERNING`: the side kerns as its glyph's does (its
     /// kerning class, and none of its own exceptions).
     pub follow: u32,
+    /// Spaced with both sidebearings equal: once Pass 1 has its sides (after
+    /// the offsets, the conventions and staying close), each takes their mean,
+    /// so the advance stays what Pass 1 gave it and the ink sits centred. A
+    /// metrics key, an aligned component or a frozen glyph keeps its own
+    /// (`apply_rules` comes after), and Pass 2 kerns from the equal sides.
+    pub symmetric: bool,
 }
 
 /// `GlyphOpt::fit_group`: the category (1 to 255; 0 none).
@@ -298,6 +304,7 @@ impl Default for GlyphOpt {
             follow_left: NONE,
             follow_right: NONE,
             follow: 0,
+            symmetric: false,
         }
     }
 }
@@ -1025,6 +1032,17 @@ impl Context {
                 }
                 if g.cur_rsb.is_finite() && rsb[i].is_finite() {
                     rsb[i] += k * (g.cur_rsb - rsb[i]);
+                }
+            }
+        }
+        // glyphs spaced with both sides equal (a Symmetric spacing group): the
+        // mean of the two, so the advance stays and the ink is centred
+        if let Some(v) = opts {
+            for (i, _) in self.glyphs.iter().enumerate().filter(|(_, g)| g.valid) {
+                if v.get(i).is_some_and(|x| x.symmetric && !x.frozen) && lsb[i].is_finite() && rsb[i].is_finite() {
+                    let m = 0.5 * (lsb[i] + rsb[i]);
+                    lsb[i] = m;
+                    rsb[i] = m;
                 }
             }
         }

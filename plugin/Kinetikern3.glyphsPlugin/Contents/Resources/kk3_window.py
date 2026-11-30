@@ -78,7 +78,7 @@ LEGACY_PREFIX = "com.mirkovelimirovic.Kinetikern2."  # read while Kinetikern3 ha
 PERSISTED = ("tightness", "intensity", "kerning", "threshold", "maxPairs", "threads", "scope", "size", "view",
              "overlayStyle", "alignWords", "keepFit", "stayClose", "categoryOffsets", "wordSpace", "exceptions",
              "capsToLowercase", "lowercaseToCaps", "sample", "replace", "features", "wordSpaceValue", "wordSpaceUnit",
-             "wordSpaceNbsp")
+             "wordSpaceNbsp", "monospace", "nonExporting")
 SAMPLE_TEXT = (
     "Hamburgefonstiv HOHOHOHO nonononono\n"
     "AVATAR TYPE WAVE LT Tolerance Yo Ta Te Vo P. F, L’\n"
@@ -113,6 +113,8 @@ DEFAULT_MAX_PAIRS = 30000
 JOIN_MODES = ["Keep joins", "Space joined letters"]
 JOIN_KEEP, JOIN_SPACE = 0, 1
 LARGE_MAX_PAIRS = 100000  # above this the window warns about file size
+# the status line suggests Monospaced when this share of the spacing glyphs has one advance
+MONOSPACE_HINT = 0.8
 
 READ_SLICE = 0.008  # seconds of outline reading (and of planning, applying, reverting) per timer tick
 READ_INTERVAL = 0.012  # timer interval while reading: the run loop gets the rest
@@ -515,7 +517,8 @@ class KK3Window(object):
             "forms when the default figures are tabular) spaced the way the designers of well-spaced fonts "
             "space them. From their shapes alone the model sets every figure 6–26 units per side tighter than "
             "designers do (the 1 most, then 2, 3, 5 and 7). Learned from the Google Fonts families with "
-            "proportional figures. Tabular figures (.tf, .tosf too) keep their widths either way. The switch "
+            "proportional figures. Tabular figures (.tf, .tosf too) are left as they are either way, never kerned. The "
+            "switch "
             "also covers what goes with figures: old-style figures (.osf, .onum), "
             "fractions (½ ¼ ¾ ⅓ ⅛…, and the numerators and denominators of 1⁄2), superscripts and subscripts "
             "(¹ ² ³, ₁ ₂, and .sups / .sinf "
@@ -640,7 +643,23 @@ class KK3Window(object):
 
         # row 4: progress
         w.progress = vanilla.ProgressBar((14, 129, 260, 12), minValue=0, maxValue=100, sizeStyle="small")
-        w.phase = vanilla.TextBox((286, 126, -312, 17), "", sizeStyle="small")
+        w.phase = vanilla.TextBox((286, 126, -560, 17), "", sizeStyle="small")
+        # how the master is read: monospaced (every advance kept and balanced, nothing kerned), and with its
+        # non-exporting glyphs
+        w.monospace = vanilla.CheckBox((-552, 124, 100, 18), "Monospaced", sizeStyle="small",
+                                       value=self._setting("monospace", False, bool), callback=self.monospaceChanged)
+        w.monospace.getNSButton().setToolTip_(
+            "For a monospaced design: every glyph keeps its advance, and Kinetikern3 balances each glyph in it, "
+            "moving it left or right so that its optical white is even on both sides and the rhythm evens out "
+            "from glyph to glyph. Nothing is kerned, no kerning group is made, and the font's kerning stays as it "
+            "is. The Looseness, the categories and the conventions do nothing here: no advance changes.")
+        w.nonExporting = vanilla.CheckBox((-444, 124, 136, 18), "Non-exporting glyphs", sizeStyle="small",
+                                          value=self._setting("nonExporting", False, bool),
+                                          callback=self.nonExportingChanged)
+        w.nonExporting.getNSButton().setToolTip_(
+            "Space and kern the master's non-exporting glyphs too (alternates you are testing, say): the sample "
+            "text reaches them by /name, and Apply writes their sidebearings, groups and kerning. Off: they are "
+            "left as they are.")
         w.alongSlant = vanilla.CheckBox((-300, 124, 196, 18), "Along the italic angle", sizeStyle="small",
                                         value=self._setting("alongSlant", True, bool), callback=self.alongSlantChanged)
         w.alongSlant.getNSButton().setToolTip_(
@@ -677,11 +696,14 @@ class KK3Window(object):
         w.alignWords.getNSButton().setToolTip_(
             "Each word of the font as it is starts where the same word starts in Kinetikern3's, so the two "
             "spacings show word by word instead of drifting apart along the line (Toggle shows the drift).")
-        w.viewHint = vanilla.TextBox((630, 163, -330, 14), "", sizeStyle="mini")
+        w.viewHint = vanilla.TextBox((630, 158, -420, 24), "", sizeStyle="mini")
+        # the OpenType features the sample text is set with: their window, and how many are on
+        w.featuresButton = vanilla.Button((-414, 158, 150, 22), "OpenType Features…", callback=self.openFeatures,
+                                          sizeStyle="small")
         size = min(MAX_SIZE, max(MIN_SIZE, self._setting("size", DEFAULT_SIZE)))
         self._size = size
-        w.sizeLabel = vanilla.TextBox((-318, 162, 58, 17), "Text size", sizeStyle="small")
-        w.size = vanilla.Slider((-256, 159, 166, 22), minValue=math.log(MIN_SIZE), maxValue=math.log(MAX_SIZE),
+        w.sizeLabel = vanilla.TextBox((-256, 162, 56, 17), "Text size", sizeStyle="small")
+        w.size = vanilla.Slider((-198, 159, 108, 22), minValue=math.log(MIN_SIZE), maxValue=math.log(MAX_SIZE),
                                 value=math.log(size), callback=self.sizeChanged)
         w.size.getNSSlider().setToolTip_("The text size of the preview (a pinch on the preview changes it too).")
         w.sizeField = vanilla.EditText((-84, 159, 48, 21), "", callback=self.sizeFieldChanged, continuous=False,
@@ -709,13 +731,9 @@ class KK3Window(object):
         ], isVertical=True, dividerStyle="thin")
 
         input_group = vanilla.Group((0, 0, -0, -0))
-        input_group.caption = vanilla.TextBox((10, 4, -230, 16),
-                                              "Sample text (multi-paragraph; /glyphname inserts a glyph)",
-                                              sizeStyle="small")
-        # the OpenType features the sample is set with: which are on, and the window that switches them
-        input_group.featuresNote = vanilla.TextBox((-222, 5, -112, 14), "", sizeStyle="mini", alignment="right")
-        input_group.featuresButton = vanilla.Button((-106, 2, -10, 18), "Features…", callback=self.openFeatures,
-                                                    sizeStyle="mini")
+        input_group.caption = vanilla.TextBox((10, 4, -10, 16),
+                                              "Sample text (multi-paragraph; /glyphname inserts a glyph; OpenType "
+                                              "Features… sets it with the font's features)", sizeStyle="small")
         input_group.editor = vanilla.TextEditor((0, 22, -0, -0), self._setting("sample", SAMPLE_TEXT, str),
                                                 callback=self.textChanged)
         self.editor = input_group.editor
@@ -810,11 +828,36 @@ class KK3Window(object):
         out = []
         for i, cat in enumerate(self._glyph_categories()):
             frozen, loose, force = tuple(base[i])[:3] if base else (False, 0.0, 1.0)
-            follow = tuple(base[i])[4:7] if base else (kb.NONE, kb.NONE, 0)  # a Follow group's sides
+            # a Follow group's sides, and a Symmetric group's equal sides
+            follow = tuple(base[i])[4:8] if base else (kb.NONE, kb.NONE, 0, False)
             if not frozen:
                 loose += offsets.get(cat, 0.0)
             out.append((frozen, loose, force, self._fit_group(cat) if fit else 0) + follow)
         return out
+
+    def _unkerned(self):
+        """Indices of the glyphs no solve kerns: those of Leave alone spacing groups (tabular glyphs, and every
+        glyph of a master read as monospaced, are out of the kerning in the snapshot itself)."""
+        snap = self.snapshot
+        if snap is None or self.groups is None:
+            return frozenset()
+        index = snap.index
+        return frozenset(index[n] for n in self.groups.unkerned_names() if n in index)
+
+    def _kern_mask(self, requested=None):
+        """The kern mask of a solve: the `requested` glyph indices (None: every glyph) less the unkerned ones, as
+        bytes; None for every glyph."""
+        snap = self.snapshot
+        unkerned = self._unkerned()
+        if requested is None and not unkerned:
+            return None
+        n = len(snap.names)
+        mask = bytearray(n) if requested is not None else bytearray(b"\x01" * n)
+        for i in requested or ():
+            mask[i] = 1
+        for i in unkerned:
+            mask[i] = 0
+        return bytes(mask)
 
     # ---------------------------------------------------------- categories
     def font_fit_available(self):
@@ -1212,18 +1255,18 @@ class KK3Window(object):
                 "rest." % (" ".join(tags), _count(len(new)), "" if len(new) == 1 else "s", shown))
 
     def _update_features_button(self):
-        group = getattr(self, "input_group", None)
-        if group is None:
+        button = getattr(self.w, "featuresButton", None) if self.w is not None else None
+        if button is None:
             return
         tags = self._active_features() if self.font is not None else []
-        group.featuresButton.setTitle("Features (%d)…" % len(tags) if tags else "Features…")
-        group.featuresNote.set(" ".join(tags[:6]) + (" …" if len(tags) > 6 else ""))
+        button.setTitle("OpenType Features (%d)…" % len(tags) if tags else "OpenType Features…")
         tip = ("OpenType features: the sample text set with the font's features, as an Edit tab sets it with them "
                "selected (small caps, old-style figures, case forms, fractions, stylistic sets…). Both panes "
-               "show the glyphs they substitute, and Kinetikern3 spaces and kerns them.")
+               "show the glyphs they substitute, and Kinetikern3 spaces and kerns them. The tags switched on show "
+               "in the panes' captions.")
         if tags:
             tip += "\nOn: " + ", ".join(tags) + "."
-        group.featuresButton.getNSButton().setToolTip_(tip)
+        button.getNSButton().setToolTip_(tip)
         if self.w is not None and getattr(self, "left_group", None) is not None:
             self.left_group.caption.set("Font as it is — current spacing and kerning" + self._features_caption())
             self.right_group.caption.set(self._right_caption(self.result))
@@ -1364,7 +1407,9 @@ class KK3Window(object):
             else:
                 fitted = " · matched to the %s: %+.2f" % (what, self._fitted)
         self.w.tightValue.set("spring %.2f · repulsion %.2f%s%s" % (spring, repulsion, gap, fitted))
-        if not self._kerning_on():
+        if self._monospace():
+            self.w.sdfValue.set("monospaced: every advance kept, nothing kerned")
+        elif not self._kerning_on():
             self.w.sdfValue.set("kerning off: Kinetikern3's spacing alone")
         else:
             self.w.sdfValue.set("contour field coupling β = %.2f%s" % (coupling, " (no kerning)" if coupling == 0 else ""))
@@ -1419,7 +1464,7 @@ class KK3Window(object):
             tip.append("Punctuation: " + (kpu.describe(self._style()) if p_on else "spaced and kerned from its shapes alone"))
         if figures:
             tip.append("Figures: " + ("proportional figures, superscripts, subscripts and ordinals by %s; tabular "
-                                      "figures keep their widths"
+                                      "figures left as they are"
                                       % kpu.STYLE_PHRASES.get(kpu.style_of(self._style()), "text faces' conventions")
                                       if f_on else "spaced from their shapes alone"))
         if caps:
@@ -1455,8 +1500,12 @@ class KK3Window(object):
                         w.maxPairs, w.threads,
                         w.master, w.scope, w.replace, w.reload):
             control.enable(not busy)
+        mono = self._monospace()
+        w.kerning.enable(not busy and not mono)  # monospaced: nothing is kerned
         for control in (w.intensity, w.intensityField):
-            control.enable(not busy and self._kerning_on())
+            control.enable(not busy and self._kerning_on() and not mono)
+        w.monospace.enable(not busy)
+        w.nonExporting.enable(not busy)
         w.connected.enable(not busy and bool(self.engine.features & kb.FEATURE_JOINS))
         w.joinMode.enable(not busy and bool(w.connected.get()) and bool(self.engine.features & kb.FEATURE_JOIN_CHECK))
         snap = self.snapshot
@@ -1595,7 +1644,8 @@ class KK3Window(object):
         self._font_features = None
         self._join_finder = None
         stem = self._stem_slant(master)
-        self._reader = ks.SnapshotReader(self.font, master, along_slant=self._along_slant(master), stem_slant=stem)
+        self._reader = ks.SnapshotReader(self.font, master, along_slant=self._along_slant(master), stem_slant=stem,
+                                         monospace=self._monospace(), non_exporting=self._non_exporting())
         self._read_done = False
         self._set_state("reading")
         self._show_progress("Reading outlines [0%]", 0.0)
@@ -2032,6 +2082,29 @@ class KK3Window(object):
         self._set_status("Reading again along the %g° slant of the stems: %s" % (
             round(abs(math.degrees(math.atan(probe.slant))), 1), self._verdict_text()))
 
+    def _monospace(self):
+        return self.w is not None and bool(self.w.monospace.get())
+
+    def _non_exporting(self):
+        return self.w is not None and bool(self.w.nonExporting.get())
+
+    def _reread(self):
+        """A setting that changes how the master is read: read it again (a read under way starts over). Not while
+        Apply, Revert or a whole-font run is at work: their controls are disabled meanwhile."""
+        if self.w is None or self._stepper is not None or (self._job is not None and self._job_kind == "whole"):
+            return
+        self._load_master(self._master())
+
+    def monospaceChanged(self, sender):
+        self._save("monospace", self._monospace())
+        self._update_controls()
+        self._update_labels()
+        self._reread()
+
+    def nonExportingChanged(self, sender):
+        self._save("nonExporting", self._non_exporting())
+        self._reread()
+
     def alongSlantChanged(self, sender):
         if self.snapshot is not None and self._leans_undeclared():
             # the user's choice for this master, over the probe's
@@ -2147,12 +2220,9 @@ class KK3Window(object):
         requested = self._sample_indices()
         if self.harness_window is not None:
             requested = requested | self.harness_window.glyphs()  # the pairs it draws
-        mask = bytearray(len(self.snapshot.names))
-        for i in requested:
-            mask[i] = 1
         try:
             plan = self._harness_plan()
-            self._job = self.engine.solve(self.context, self._params(budget=0), bytes(mask),
+            self._job = self.engine.solve(self.context, self._params(budget=0), self._kern_mask(requested),
                                           glyph_opts=self._glyph_opts(),
                                           harness=plan.engine_arg() if plan is not None else None,
                                           punctuation=self._punctuation_arg())
@@ -2303,6 +2373,24 @@ class KK3Window(object):
             if self.join_check is not None and self.join_check[0]["joins"]:
                 js = self.join_check[0]
                 joined += ", %s of %s joins kept" % (_count(js["kept"]), _count(js["joins"]))
+        if getattr(snap, "monospace", False):
+            joined += " · monospaced: every advance kept, each glyph balanced in it, nothing kerned"
+        elif getattr(snap, "monospace_share", 0.0) >= MONOSPACE_HINT:
+            joined += (" · %d %% of the glyphs share one advance (%d): Monospaced keeps every advance"
+                       % (round(100 * snap.monospace_share), snap.common_advance or 0))
+        untouched = getattr(snap, "untouched", ())
+        if untouched:
+            joined += " · %s tabular glyph%s left as %s (%s)" % (
+                _count(len(untouched)), "" if len(untouched) == 1 else "s", "it is" if len(untouched) == 1 else
+                "they are", ", ".join(sorted(untouched)[:3]) + (" …" if len(untouched) > 3 else ""))
+        left_alone = self._unkerned()
+        if left_alone:
+            joined += " · %s glyph%s left alone (spacing groups)" % (_count(len(left_alone)),
+                                                                     "" if len(left_alone) == 1 else "s")
+        non_exporting = [n for n in getattr(snap, "non_exporting", ()) if n in snap.index]
+        if non_exporting:
+            joined += " · %s non-exporting glyph%s spaced and kerned" % (
+                _count(len(non_exporting)), "" if len(non_exporting) == 1 else "s")
         unreadable = getattr(snap, "unreadable", ())
         if unreadable:
             # Glyphs gives their contours no outline (Glyphs 4.2, some TrueType imports): left as they are
@@ -2331,7 +2419,7 @@ class KK3Window(object):
         budget = self._budget()
         try:
             plan = self._harness_plan()
-            self._job = self.engine.solve(self.context, self._params(budget=budget), None,
+            self._job = self.engine.solve(self.context, self._params(budget=budget), self._kern_mask(None),
                                           glyph_opts=self._glyph_opts(),
                                           harness=plan.engine_arg() if plan is not None else None,
                                           punctuation=self._punctuation_arg())
@@ -2788,6 +2876,8 @@ class KK3Window(object):
             "connected": bool(w.connected.get()),
             "joinMode": JOIN_NAMES[self._join_mode()],
             "alongSlant": bool(w.alongSlant.get()),
+            "monospace": bool(w.monospace.get()),
+            "nonExporting": bool(w.nonExporting.get()),
             "maxPairs": self._budget(),
             "threads": self._threads(),
             "applyTo": SCOPE_NAMES[int(w.scope.get())],
@@ -2814,7 +2904,8 @@ class KK3Window(object):
         return {SETTINGS_FORMAT: SETTINGS_VERSION, "looseness": 0.0, "kerning": True, "intensity": 100.0,
                 "threshold": DEFAULT_THRESHOLD, "exceptions": 0.0, "harness": False, "harnessStrength": 100.0, "conventions": kh.AUTO,
                 "punctuation": True, "figures": True, "smallCaps": True, "connected": True, "joinMode": "keep",
-                "alongSlant": True, "maxPairs": DEFAULT_MAX_PAIRS, "threads": 0, "applyTo": "sample",
+                "alongSlant": True, "monospace": False, "nonExporting": False, "maxPairs": DEFAULT_MAX_PAIRS,
+                "threads": 0, "applyTo": "sample",
                 "replaceKerning": True, "textSize": DEFAULT_SIZE, "view": "side", "overlay": "red",
                 "alignWords": True, "keepFit": False, "stayClose": 0.0, "categories": {},
                 "wordSpace": kpu.WORD_SPACE_DEFAULT, "wordSpaceValue": None, "wordSpaceUnit": "units",
@@ -2990,6 +3081,21 @@ class KK3Window(object):
         if v is not None and v != bool(w.alongSlant.get()):
             w.alongSlant.set(v)
             self.alongSlantChanged(None)
+        # how the master is read: once, after the others (each reads it again)
+        mono, nonexp = flag("monospace"), flag("nonExporting")
+        reread = False
+        if mono is not None and mono != bool(w.monospace.get()):
+            w.monospace.set(mono)
+            self._save("monospace", mono)
+            self._update_controls()
+            reread = True
+        if nonexp is not None and nonexp != bool(w.nonExporting.get()):
+            w.nonExporting.set(nonexp)
+            self._save("nonExporting", nonexp)
+            reread = True
+        if reread:
+            self._update_labels()
+            self._reread()
         return applied, ignored
 
     def settings_text(self, indent=None):
@@ -3104,6 +3210,9 @@ class KK3Window(object):
             return self._harness_cache[1]
         try:
             plan = kh.Plan(snap, looseness, s, frozen=frozen, style=style, kept=kept, punctuation=punct)
+            symmetric = [i for i, o in enumerate(opts or ()) if len(o) > 7 and o[7] and not o[0]]
+            if symmetric and self.engine.features & kb.FEATURE_SYMMETRIC:
+                plan.symmetrize(symmetric)  # a Symmetric group's glyphs keep both sides equal
         except Exception:
             print(traceback.format_exc())
             plan = None
@@ -3353,7 +3462,7 @@ class KK3Window(object):
             pane.view.kk3_on_click = click
         w.viewHint.set("Click the preview or press the space bar to switch." if toggle else
                        "Where a glyph shows twice, the two spacings differ." if over else "")
-        w.viewHint.setPosSize((630 if over else 576, 163, -330, 14))
+        w.viewHint.setPosSize((630 if over else 576, 158, -420, 24))
         self.right_group.caption.set(self._right_caption(self.result))
         if mode == VIEW_SIDE:
             if self._left_stale:

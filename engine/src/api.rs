@@ -1278,6 +1278,42 @@ mod tests {
         assert!((with.kerning(1, 3) - plain.kerning(1, 3) + 20.0).abs() < 1e-6);
     }
 
+    #[test]
+    fn a_symmetric_glyph_gets_equal_sides_and_keeps_its_advance() {
+        // H, L (open on its right: the model gives it two different sides), o, period
+        let h = GlyphInput::simple(
+            vec![rect(60.0, 0.0, 140.0, 700.0), rect(460.0, 0.0, 540.0, 700.0), rect(140.0, 320.0, 460.0, 390.0)],
+            600.0,
+            GROUP_UPPERCASE,
+        );
+        let l = GlyphInput::simple(vec![rect(60.0, 0.0, 140.0, 700.0), rect(140.0, 0.0, 460.0, 80.0)], 500.0, GROUP_UPPERCASE);
+        let o = GlyphInput::simple(
+            vec![
+                poly(&[(250.0, 0.0), (420.0, 0.0), (560.0, 200.0), (560.0, 500.0), (420.0, 700.0), (250.0, 700.0), (110.0, 500.0), (110.0, 200.0)]),
+                poly(&[(280.0, 80.0), (190.0, 230.0), (190.0, 470.0), (280.0, 620.0), (390.0, 620.0), (480.0, 470.0), (480.0, 230.0), (390.0, 80.0)]),
+            ],
+            670.0,
+            GROUP_UPPERCASE,
+        );
+        let dot = GlyphInput::simple(vec![rect(60.0, 0.0, 150.0, 90.0)], 210.0, GROUP_OTHER);
+        let e = Engine::prepare(vec![h, l, o, dot], 1000.0, 1).unwrap();
+        let plain = e.solve(&Settings::new()).unwrap();
+        let k = 1;
+        assert!((plain.lsb[k] - plain.rsb[k]).abs() > 1.0, "{} {}", plain.lsb[k], plain.rsb[k]);
+        let mut opts = vec![GlyphOpt::default(); plain.lsb.len()];
+        opts[k].symmetric = true;
+        let with = e.solve(&Settings { glyph_opts: Some(opts.clone()), ..Settings::new() }).unwrap();
+        assert!((with.lsb[k] - with.rsb[k]).abs() < 1e-9, "{} {}", with.lsb[k], with.rsb[k]);
+        assert!((with.lsb[k] + with.rsb[k] - plain.lsb[k] - plain.rsb[k]).abs() < 1e-9);
+        for i in (0..plain.lsb.len()).filter(|&i| i != k) {
+            assert_eq!((with.lsb[i], with.rsb[i]), (plain.lsb[i], plain.rsb[i]));
+        }
+        // frozen wins: a frozen glyph keeps its own sides, symmetric or not
+        opts[k].frozen = true;
+        let frozen = e.solve(&Settings { glyph_opts: Some(opts), ..Settings::new() }).unwrap();
+        assert!((frozen.lsb[k] - frozen.rsb[k]).abs() > 1e-6 || (plain.lsb[k] - plain.rsb[k]).abs() < 1e-6);
+    }
+
     /// quotesingle, quotedbl (two heavier ticks), o, n, d, period, H; `o2`: an
     /// o whose right side bulges a little, in o's right group (index 7).
     fn quotes_font(o2: bool) -> Engine {

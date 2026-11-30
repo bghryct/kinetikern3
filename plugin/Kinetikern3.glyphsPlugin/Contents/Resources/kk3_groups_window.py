@@ -443,8 +443,17 @@ class GroupsWindow(object):
         w.selectNone = vanilla.Button((76, -118, 60, 20), "None", sizeStyle="small", callback=self.selectNoGlyphs)
         w.selectInvert = vanilla.Button((140, -118, 60, 20), "Invert", sizeStyle="small",
                                         callback=self.invertSelection)
-        w.selectFree = vanilla.Button((12, -94, 188, 20), "Glyphs in no group", sizeStyle="small",
+        w.selectFree = vanilla.Button((12, -94, 150, 20), "Glyphs in no group", sizeStyle="small",
                                       callback=self.selectUnassigned)
+        w.selectSymmetric = vanilla.Button((166, -94, 156, 20), "Symmetric glyphs", sizeStyle="small",
+                                           callback=self.selectSymmetric)
+        w.selectSymmetric.getNSButton().setToolTip_(
+            "Selects the glyphs whose outlines are symmetric left to right (what the eye sees of them from either "
+            "side is the same: A, H, O, o, v, x…), among the selected glyphs, or among all the grid shows when "
+            "none is selected: pick a section first (Latin · Uppercase, say) to find its symmetric glyphs alone. "
+            "Then put them into a group that spaces them symmetrically (both sidebearings equal) or leaves them "
+            "alone. Check the selection in the grid first: take out what you want spaced freely, add what you "
+            "want symmetric anyway.")
         w.search = vanilla.SearchBox((12, -66, 310, 22), placeholder="Filter by glyph name",
                                      callback=self.searchChanged)
         w.hint = vanilla.TextBox((12, -38, 310, 30),
@@ -482,14 +491,15 @@ class GroupsWindow(object):
         w.name = vanilla.EditText((x + 60, 260, -60, 21), "", callback=self.nameChanged, sizeStyle="small")
         w.color = vanilla.ColorWell((-50, 258, -12, 24), callback=self.colorChanged)
         w.modeLabel = vanilla.TextBox((x, 294, 60, 17), "Mode", sizeStyle="small")
-        w.mode = vanilla.SegmentedButton((x + 60, 291, -12, 22),
-                                         [dict(title="Space"), dict(title="Freeze"), dict(title="Follow")],
-                                         callback=self.modeChanged, sizeStyle="small")
-        w.mode.getNSSegmentedButton().setToolTip_(
-            "Space: the group's own Looseness and kerning force. Freeze: its glyphs keep their sidebearings, and "
-            "the kerning between them stays. Follow: its glyphs are spaced and kerned like a glyph you name — "
-            "the double quotes like the single quote, or each side like a glyph of its own (left like o, right "
-            "like n).")
+        w.mode = vanilla.PopUpButton((x + 60, 292, -12, 20), [label for _mode, label in kg.MODE_MENU],
+                                     callback=self.modeChanged, sizeStyle="small")
+        w.mode.getNSPopUpButton().setToolTip_(
+            "Space: the group's own Looseness and kerning force. Space symmetrically: the same, with both "
+            "sidebearings of each glyph equal (A, O, o, v…). Freeze: its glyphs keep their sidebearings, and "
+            "the kerning between them stays. Leave alone: frozen, and never kerned either — no new kerning with "
+            "any glyph, no kerning group, the kerning it has kept. Follow a glyph: its glyphs are spaced and "
+            "kerned like a glyph you name — the double quotes like the single quote, or each side like a glyph "
+            "of its own (left like o, right like n).")
         w.looseLabel = vanilla.TextBox((x, 326, 260, 17), "Looseness (offset from the main slider)",
                                        sizeStyle="small")
         w.loose = vanilla.Slider((x, 346, -64, 22), minValue=-1.0, maxValue=1.0, value=0.0,
@@ -602,7 +612,8 @@ class GroupsWindow(object):
             return
         w.name.set(g.name)
         w.color.set(hex_to_color(g.color))
-        w.mode.set(kg.MODES.index(g.mode) if g.mode in kg.MODES else 0)
+        keys = [m for m, _label in kg.MODE_MENU]
+        w.mode.set(keys.index(g.mode) if g.mode in keys else 0)
         w.likeLeft.set(g.like_left)
         w.likeRight.set(g.like_right)
         w.followSpacing.set(g.follow_spacing)
@@ -673,6 +684,24 @@ class GroupsWindow(object):
     def selectUnassigned(self, sender):
         self.select_members(None)
 
+    def selectSymmetric(self, sender):
+        """Selects the symmetric glyphs (kk3_groups.symmetric_glyphs) among the selected glyphs, or among all the
+        grid shows when none is selected."""
+        snap = self.main.snapshot
+        if snap is None:
+            return []
+        shown = set(self.grid.names)
+        within = [n for n in self.grid.names if n in self.grid.selection] if self.grid.selection & shown else \
+            self.grid.names
+        found = kg.symmetric_glyphs(snap, within)
+        self.grid.selection = set(found)
+        self.w.sections.setSelection([])
+        self.grid_view.setNeedsDisplay_(True)
+        self.w.selectionInfo.set(
+            "%d symmetric glyphs selected (e.g. %s): put them into a group that spaces them symmetrically or "
+            "leaves them alone" % (len(found), ", ".join(found[:6])) if found else "No symmetric glyph found")
+        return found
+
     def searchChanged(self, sender):
         self._filter = sender.get() or ""
         self._apply_filter()
@@ -739,7 +768,8 @@ class GroupsWindow(object):
     def modeChanged(self, sender):
         if self.current is not None:
             k = int(sender.get())
-            self.groups.update(self.current, mode=kg.MODES[k] if 0 <= k < len(kg.MODES) else kg.MODE_SPACE)
+            keys = [m for m, _label in kg.MODE_MENU]
+            self.groups.update(self.current, mode=keys[k] if 0 <= k < len(keys) else kg.MODE_SPACE)
             self._sync_controls()
             self._changed()
 
