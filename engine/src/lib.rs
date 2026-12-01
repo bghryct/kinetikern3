@@ -155,6 +155,11 @@ pub const GLYPHOPT_FROZEN: u32 = 1;
 /// `KK3GlyphOpt.flags`: space the glyph with both sidebearings equal (their
 /// mean once Pass 1 has them: the advance stays, the ink is centred).
 pub const GLYPHOPT_SYMMETRIC: u32 = 2;
+/// `KK3GlyphOpt.flags`: a glyph never kerned whose kerning and kerning groups
+/// stay as they are (a tabular figure): in the kerning classes it is frozen,
+/// so a designer group it shares with kerned glyphs stays its own; nothing
+/// else changes (`GlyphOpt::keeps_kerning`).
+pub const GLYPHOPT_KEEPS_KERNING: u32 = 4;
 
 /// Per-solve options of one glyph (`kk3_solve_start2`): its spacing group.
 #[repr(C)]
@@ -1326,6 +1331,7 @@ pub unsafe extern "C" fn kk3_solve_start2(
                     follow_right: o.follow_right,
                     follow: o.follow & (GLYPHOPT_FOLLOW_SPACING | GLYPHOPT_FOLLOW_KERNING),
                     symmetric: o.flags & GLYPHOPT_SYMMETRIC != 0,
+                    keeps_kerning: o.flags & GLYPHOPT_KEEPS_KERNING != 0,
                 })
                 .collect();
             p.glyph_opts = Some(Arc::new(v));
@@ -1387,6 +1393,7 @@ pub unsafe extern "C" fn kk3_solve_start4(
                     follow_right: o.follow_right,
                     follow: o.follow & (GLYPHOPT_FOLLOW_SPACING | GLYPHOPT_FOLLOW_KERNING),
                     symmetric: o.flags & GLYPHOPT_SYMMETRIC != 0,
+                    keeps_kerning: o.flags & GLYPHOPT_KEEPS_KERNING != 0,
                 })
                 .collect();
             p.glyph_opts = Some(Arc::new(v));
@@ -1603,10 +1610,11 @@ pub unsafe extern "C" fn kk3_measure(
 /// (`KK3GlyphOpt.follow_left`, `follow_right`, `follow`) and the exception
 /// tolerance (`KK3Params.exception_tolerance`), 32768 the tightness of
 /// capitals to lowercase (`KK3Params.cap_lower`, `lower_cap`), 65536 glyphs
-/// spaced with both sidebearings equal (`GLYPHOPT_SYMMETRIC`).
+/// spaced with both sidebearings equal (`GLYPHOPT_SYMMETRIC`), 131072 glyphs
+/// that keep their kerning and kerning groups (`GLYPHOPT_KEEPS_KERNING`).
 #[no_mangle]
 pub extern "C" fn kk3_features() -> u32 {
-    131071
+    262143
 }
 
 /// The glyphs `kk3_stem_slant` reads, by name, space separated and in its

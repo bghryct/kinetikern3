@@ -6,7 +6,7 @@ kk3_crash_report — what crashed a temporary Glyphs or RoboFont during a
     kk3_crash_report.py BEFORE_LIST APP_PREFIX [--wait SECONDS] [--dir FOLDER]
 
 BEFORE_LIST is a file with the names of the crash reports that were there
-before the run, one per line; APP_PREFIX is "Glyphs 3" or "RoboFont". With
+before the run, one per line; APP_PREFIX is "Glyphs 3", "Glyphs 4" or "RoboFont". With
 --wait the tool waits up to SECONDS for a new report (macOS writes it a few
 seconds after the crash). For each new report it prints the time, the
 exception and the crashing thread's top frames.
@@ -19,7 +19,7 @@ None and, in some launches (the address bits of NoneType, None's reference
 count), dereferences 0x388. Glyphs 3.5's Python 3.11 module ships PyObjC 10.2,
 and Glyphs sends setWindowController_(None) to each Python palette when a
 font window closes, so closing a font can crash it. Kinetikern3 has no
-palette. See notes/crash-investigation.md.
+palette. See docs/notes/crash-investigation.md.
 
 Exit status: 0 no new report, 3 only the known PyObjC crash, 4 another crash.
 """
