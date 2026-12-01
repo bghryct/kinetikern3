@@ -5,7 +5,7 @@ M0 — facts about the Glyphs 3 API that Kinetikern3's Apply and snapshot rely o
 Runs inside a temporary Glyphs 3 instance (never the user's):
 
     open -n -a "Glyphs 3" --args -ApplePersistenceIgnoreState YES \
-        -com.mirkovelimirovic.Kinetikern3.devScript  $PWD/Kinetikern3/tools/m0_spike.py \
+        -com.mirkovelimirovic.Kinetikern3.devScript  $PWD/tools/m0_spike.py \
         -com.mirkovelimirovic.Kinetikern3.devOut     /tmp/m0.json \
         -com.mirkovelimirovic.Kinetikern3.devFont    /System/Library/Fonts/Supplemental/Arial.ttf
 

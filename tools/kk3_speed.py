@@ -2,9 +2,9 @@
 """
 kk3_speed — whole-font timings of Kinetikern3 (and, with --v1, of v1).
 
-    "$GPY" Kinetikern3/tools/kk3_speed.py                         # full Arial, plugin defaults
-    "$GPY" Kinetikern3/tools/kk3_speed.py --font X.ttf --budget 0 --threshold 5
-    "$GPY" Kinetikern3/tools/kk3_speed.py --v1                    # also time v1 on the same glyphs
+    "$GPY" tools/kk3_speed.py                         # full Arial, plugin defaults
+    "$GPY" tools/kk3_speed.py --font X.ttf --budget 0 --threshold 5
+    "$GPY" tools/kk3_speed.py --v1                    # also time v1 on the same glyphs
 
 Prints the phases as the plugin's progress bar would see them, the work the
 engine did and skipped, the entries it produced, and peak memory.
@@ -104,6 +104,7 @@ def main():
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024.0 * 1024.0)
     print("  peak memory %.0f MB" % rss)
     if args.v1:
+        kf.need_v1()
         sys.path.insert(0, kf.V1_RESOURCES)
         import kinetikern_bridge as v1
         e1 = v1.KineticEngine(kf.V1_DYLIB)

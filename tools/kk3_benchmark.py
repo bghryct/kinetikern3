@@ -3,8 +3,8 @@
 kk3_benchmark — Kinetikern3 on v1's 73-font benchmark (designer spacing as
 the reference), next to v1 itself.
 
-    "$GPY" Kinetikern3/tools/kk3_benchmark.py                       # all sets, all modes
-    "$GPY" Kinetikern3/tools/kk3_benchmark.py --set system --modes v1,pairs
+    "$GPY" tools/kk3_benchmark.py                       # all sets, all modes
+    "$GPY" tools/kk3_benchmark.py --set system --modes v1,pairs
 
 Loading and scoring are v1's tools/benchmark.py (imported, not copied): the
 same cached font cases (outlines, designer sidebearings and CoreText kerning),
@@ -23,7 +23,8 @@ Modes:
 
 Gate: `pairs` within noise of `v1` on every set (medians): pair gaps ±0.3,
 designer-kerned pairs ±0.5, kerning r ±0.01, sidebearings bit-identical.
-Everything goes to Kinetikern3/results/benchmark.json.
+Everything goes to results/benchmark.json. v1's checkout comes from KK_V1_ROOT
+(the folder with tools/benchmark.py and results/benchmark/cache).
 """
 
 from __future__ import print_function
@@ -40,13 +41,14 @@ sys.path.insert(0, HERE)
 import kk3_fonts as kf  # noqa: E402
 import kk3_bridge as kb  # noqa: E402
 
-sys.path.insert(0, os.path.join(kf.ROOT, "tools"))
+kf.need_v1()
+sys.path.insert(0, os.path.join(kf.V1_ROOT, "tools"))
 import benchmark as bm  # noqa: E402  (v1: loading, scoring, plugin defaults)
 
 from fontTools import unicodedata as fud  # noqa: E402
 
-CACHE = os.path.join(kf.ROOT, "results", "benchmark", "cache")
-V1_FINAL = os.path.join(kf.ROOT, "results", "benchmark", "tuned-final.json")
+CACHE = os.path.join(kf.V1_ROOT, "results", "benchmark", "cache")
+V1_FINAL = os.path.join(kf.V1_ROOT, "results", "benchmark", "tuned-final.json")
 OUT = os.path.join(kf.KK3, "results", "benchmark.json")
 SETS = ("google", "google-reserve", "system")
 SET_LABELS = {"google": "Google 1-30 (tuning)", "google-reserve": "Google 31-43 (validation)",

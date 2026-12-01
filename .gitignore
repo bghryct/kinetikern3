@@ -1,5 +1,7 @@
 # build outputs (build.sh puts the library into the bundle; that copy is kept)
 engine/target/
 __pycache__/
+# a build stopped halfway leaves its staging copy of the engine library (build.sh removes it on exit)
+.libkinetikern3.dylib.*
 *.pyc
 .DS_Store

@@ -1278,6 +1278,99 @@ mod tests {
         assert!((with.kerning(1, 3) - plain.kerning(1, 3) + 20.0).abs() < 1e-6);
     }
 
+    #[test]
+    fn a_symmetric_glyph_gets_equal_sides_and_keeps_its_advance() {
+        // H, L (open on its right: the model gives it two different sides), o, period
+        let h = GlyphInput::simple(
+            vec![rect(60.0, 0.0, 140.0, 700.0), rect(460.0, 0.0, 540.0, 700.0), rect(140.0, 320.0, 460.0, 390.0)],
+            600.0,
+            GROUP_UPPERCASE,
+        );
+        let l = GlyphInput::simple(vec![rect(60.0, 0.0, 140.0, 700.0), rect(140.0, 0.0, 460.0, 80.0)], 500.0, GROUP_UPPERCASE);
+        let o = GlyphInput::simple(
+            vec![
+                poly(&[(250.0, 0.0), (420.0, 0.0), (560.0, 200.0), (560.0, 500.0), (420.0, 700.0), (250.0, 700.0), (110.0, 500.0), (110.0, 200.0)]),
+                poly(&[(280.0, 80.0), (190.0, 230.0), (190.0, 470.0), (280.0, 620.0), (390.0, 620.0), (480.0, 470.0), (480.0, 230.0), (390.0, 80.0)]),
+            ],
+            670.0,
+            GROUP_UPPERCASE,
+        );
+        let dot = GlyphInput::simple(vec![rect(60.0, 0.0, 150.0, 90.0)], 210.0, GROUP_OTHER);
+        let e = Engine::prepare(vec![h, l, o, dot], 1000.0, 1).unwrap();
+        let plain = e.solve(&Settings::new()).unwrap();
+        let k = 1;
+        assert!((plain.lsb[k] - plain.rsb[k]).abs() > 1.0, "{} {}", plain.lsb[k], plain.rsb[k]);
+        let mut opts = vec![GlyphOpt::default(); plain.lsb.len()];
+        opts[k].symmetric = true;
+        let with = e.solve(&Settings { glyph_opts: Some(opts.clone()), ..Settings::new() }).unwrap();
+        assert!((with.lsb[k] - with.rsb[k]).abs() < 1e-9, "{} {}", with.lsb[k], with.rsb[k]);
+        assert!((with.lsb[k] + with.rsb[k] - plain.lsb[k] - plain.rsb[k]).abs() < 1e-9);
+        for i in (0..plain.lsb.len()).filter(|&i| i != k) {
+            assert_eq!((with.lsb[i], with.rsb[i]), (plain.lsb[i], plain.rsb[i]));
+        }
+        // frozen wins: a frozen glyph keeps its own sides, symmetric or not
+        opts[k].frozen = true;
+        let frozen = e.solve(&Settings { glyph_opts: Some(opts), ..Settings::new() }).unwrap();
+        assert!((frozen.lsb[k] - frozen.rsb[k]).abs() > 1e-6 || (plain.lsb[k] - plain.rsb[k]).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_glyph_that_keeps_its_kerning_keeps_its_designer_group() {
+        // n, a copy of it never kerned (a tabular figure's case) in n's left group (7), H, period
+        let stems = || {
+            vec![rect(80.0, 0.0, 150.0, 500.0), rect(330.0, 0.0, 400.0, 500.0), rect(150.0, 430.0, 330.0, 500.0)]
+        };
+        let mut n = GlyphInput::simple(stems(), 480.0, GROUP_LOWERCASE);
+        n.left_group = 7;
+        let mut copy = GlyphInput::simple(stems(), 600.0, GROUP_LOWERCASE);
+        copy.left_group = 7;
+        copy.flags &= !GLYPH_KERN;
+        let h = GlyphInput::simple(
+            vec![rect(60.0, 0.0, 140.0, 700.0), rect(460.0, 0.0, 540.0, 700.0), rect(140.0, 320.0, 460.0, 390.0)],
+            600.0,
+            GROUP_UPPERCASE,
+        );
+        let dot = GlyphInput::simple(vec![rect(60.0, 0.0, 150.0, 90.0)], 210.0, GROUP_OTHER);
+        let mut glyphs = vec![n, copy, h, dot];
+        for (g, (l, r)) in glyphs.iter_mut().zip([(80.0, 80.0), (80.0, 200.0), (60.0, 60.0), (60.0, 60.0)]) {
+            (g.cur_lsb, g.cur_rsb) = (l, r);
+        }
+        let e = Engine::prepare(glyphs, 1000.0, 1).unwrap();
+        let base = Settings { mode: Mode::Classes, ..Settings::new() };
+        let plain = e.solve(&base).unwrap();
+        // as it is, the copy shares n's class, the designer group
+        assert_eq!(plain.left_class[1], plain.left_class[0]);
+        assert_eq!(plain.left_origin[plain.left_class[0] as usize], EXISTING | 7);
+        let mut opts = vec![GlyphOpt::default(); 4];
+        opts[1].keeps_kerning = true;
+        let s = e.solve(&Settings { glyph_opts: Some(opts.clone()), ..base.clone() }).unwrap();
+        // the group stays the copy's, and n gets a class of its own, kerned as before
+        let (q, nq) = (s.left_class[1], s.left_class[0]);
+        assert_eq!(s.left_origin[q as usize], EXISTING | 7);
+        assert_ne!(nq, q);
+        assert_eq!(s.left_origin[nq as usize] & EXISTING, 0);
+        for p in [0, 2, 3] {
+            assert!((s.kerning(p, 0) - plain.kerning(p, 0)).abs() < 1e-9, "{p}, n");
+        }
+        // no entry names the copy's class, and its sides stay
+        let names_it = |x: &&Entry| (x.kind == run::KIND_CLASS_CLASS || x.kind == run::KIND_GLYPH_CLASS) && x.right == q;
+        assert!(!s.entries.iter().any(|x| names_it(&x)));
+        assert_eq!((s.lsb[1], s.rsb[1]), (plain.lsb[1], plain.rsb[1]));
+        // a side that would kern as the copy's kerns on its own, as with a frozen glyph
+        let mut follow = opts.clone();
+        follow[3] = like(1, 1, FOLLOW_KERNING);
+        let f = e.solve(&Settings { glyph_opts: Some(follow), ..base.clone() }).unwrap();
+        assert_ne!(f.left_class[3], f.left_class[1]);
+        // unlike a frozen glyph it takes no part in fitting the Looseness to the frozen glyphs
+        let mut fit = vec![GlyphOpt { frozen: true, ..GlyphOpt::default() }; 4];
+        fit[1] = GlyphOpt::default();
+        let without = e.solve(&Settings { glyph_opts: Some(fit.clone()), fit_frozen: true, ..base.clone() }).unwrap();
+        fit[1].keeps_kerning = true;
+        let with = e.solve(&Settings { glyph_opts: Some(fit), fit_frozen: true, ..base }).unwrap();
+        assert!(without.fitted.is_some());
+        assert_eq!(with.fitted.map(f64::to_bits), without.fitted.map(f64::to_bits));
+    }
+
     /// quotesingle, quotedbl (two heavier ticks), o, n, d, period, H; `o2`: an
     /// o whose right side bulges a little, in o's right group (index 7).
     fn quotes_font(o2: bool) -> Engine {

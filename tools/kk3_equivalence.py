@@ -2,9 +2,9 @@
 """
 kk3_equivalence — Kinetikern3 against v1's brute force, pair by pair.
 
-    "$GPY" Kinetikern3/tools/kk3_equivalence.py reference   # gate M1/M2: bit-identical to v1
-    "$GPY" Kinetikern3/tools/kk3_equivalence.py window      # gate M4: window solver vs reference
-    "$GPY" Kinetikern3/tools/kk3_equivalence.py classes     # gate M5: class kerning expanded vs glyph pairs
+    "$GPY" tools/kk3_equivalence.py reference   # gate M1/M2: bit-identical to v1
+    "$GPY" tools/kk3_equivalence.py window      # gate M4: window solver vs reference
+    "$GPY" tools/kk3_equivalence.py classes     # gate M5: class kerning expanded vs glyph pairs
 
 `reference` runs both engines on the same outlines (every glyph pair, v1's
 solver, no threshold, no scope) and requires identical sidebearings (bit for
@@ -44,6 +44,7 @@ def v2_solve(engine, lf, params, kern_all=True, threads=0):
 
 
 def reference(args):
+    kf.need_v1()
     sys.path.insert(0, kf.V1_RESOURCES)
     import kinetikern_bridge as v1
     e1 = v1.KineticEngine(kf.V1_DYLIB)

@@ -7,7 +7,7 @@
 #   tools/kk3_harness_data.sh ../SpacingQA/data families.csv weights/
 #   python3 tools/kk3_harness_learn.py --reports ../SpacingQA/data/reports \
 #       --weights weights/ --families families.csv \
-#       --out plugin/Kinetikern3.glyphsPlugin/Contents/Resources/kk3_harness.json
+#       --out source/common/kk3_harness.json
 #
 # families.csv: google/fonts' tags/all/families.csv (the human
 # /Quality/Spacing tags). About 1,200 checks; 10 minutes on 6 M1 cores.
@@ -57,7 +57,9 @@ open(jobs_path, "w").write("\n".join(jobs) + "\n")
 print(f"{fams} families, {len(jobs)} checks")
 EOF
 # one check per family and weight; the family slug names the file, so the
-# learner can find the family's category in the library scan
-cut -f1-3 "$JOBS" | xargs -P 6 -L 1 sh -c '"$0" check "$2" --weight "$3" --no-instances --json "'"$OUT"'/$1@$3.json" \
-  > /dev/null 2>&1 || echo "failed: $1 at $3"' "$SPACINGQA"
+# learner can find the family's category in the library scan. Each job's three
+# fields reach sh whole as $1-$3 (NUL-separated: a path may hold spaces or
+# quotes), the output folder as KK3_OUT
+cut -f1-3 "$JOBS" | tr '\t\n' '\0\0' | KK3_OUT="$OUT" xargs -0 -n 3 -P 6 sh -c '"$0" check "$2" --weight "$3" \
+  --no-instances --json "$KK3_OUT/$1@$3.json" > /dev/null 2>&1 || echo "failed: $1 at $3"' "$SPACINGQA"
 echo "$(ls "$OUT"/*@*.json | wc -l | tr -d ' ') observations in $OUT"

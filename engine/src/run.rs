@@ -307,12 +307,14 @@ pub fn run(ctx: &Context, p: &Params, mask: Option<&[u8]>, progress: &Progress) 
         p
     };
     let mut pass1 = ctx.pass1_full(&p.options, opts, p.conventions.as_deref(), p.keep);
-    // partitions: frozen glyphs, and the kerning force of each painted group
+    // partitions: frozen glyphs (and glyphs that keep their kerning), and the
+    // kerning force of each painted group
     let mut forces: Vec<f64> = Vec::new();
+    let any_keeping = opts.is_some_and(|o| o.iter().any(|x| x.keeps_kerning));
     let part: Vec<u32> = (0..n)
         .map(|i| {
             let o = opts.and_then(|o| o.get(i)).copied().unwrap_or_default();
-            if o.frozen {
+            if o.frozen || o.keeps_kerning {
                 return PART_FROZEN;
             }
             let f = if o.intensity.is_finite() { o.intensity.max(0.0) } else { 1.0 };
@@ -325,7 +327,7 @@ pub fn run(ctx: &Context, p: &Params, mask: Option<&[u8]>, progress: &Progress) 
             }
         })
         .collect();
-    let classes = if (any_frozen || forces.len() > 1 || follow_k.is_some()) && p.mode == Mode::Classes {
+    let classes = if (any_frozen || any_keeping || forces.len() > 1 || follow_k.is_some()) && p.mode == Mode::Classes {
         Some(Classes::build_with_follow(&ctx.glyphs, ctx.upm, Some(&part), follow_k_ref))
     } else {
         None

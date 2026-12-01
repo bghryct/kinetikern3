@@ -277,6 +277,18 @@ pub struct GlyphOpt {
     /// sidebearing. `FOLLOW_KERNING`: the side kerns as its glyph's does (its
     /// kerning class, and none of its own exceptions).
     pub follow: u32,
+    /// Spaced with both sidebearings equal: once Pass 1 has its sides (after
+    /// the offsets, the conventions and staying close), each takes their mean,
+    /// so the advance stays what Pass 1 gave it and the ink sits centred. A
+    /// metrics key, an aligned component or a frozen glyph keeps its own
+    /// (`apply_rules` comes after), and Pass 2 kerns from the equal sides.
+    pub symmetric: bool,
+    /// Never kerned, its kerning and kerning groups left as they are (a
+    /// tabular figure): in the kerning classes it is a frozen glyph, so a
+    /// designer group it shares with glyphs kerned anew stays its own and
+    /// they get a class of their own. Nothing else: unlike `frozen` it takes
+    /// no part in fitting the Looseness to the frozen glyphs.
+    pub keeps_kerning: bool,
 }
 
 /// `GlyphOpt::fit_group`: the category (1 to 255; 0 none).
@@ -298,6 +310,8 @@ impl Default for GlyphOpt {
             follow_left: NONE,
             follow_right: NONE,
             follow: 0,
+            symmetric: false,
+            keeps_kerning: false,
         }
     }
 }
@@ -307,12 +321,12 @@ impl Default for GlyphOpt {
 /// its own; None when no side follows. A chain (a glyph that follows one
 /// that follows another) ends at its last glyph; a cycle, a glyph that is
 /// not valid, a frozen glyph that would follow, a side that keeps its join
-/// and, for kerning, a frozen glyph to follow (its kerning stays as it is)
-/// follow nothing.
+/// and, for kerning, a frozen glyph or one that keeps its kerning to follow
+/// (its kerning stays as it is) follow nothing.
 pub fn follow_roots(glyphs: &[PreparedGlyph], opts: Option<&[GlyphOpt]>, what: u32) -> Option<(Vec<u32>, Vec<u32>)> {
     let o = opts?;
     let n = glyphs.len();
-    let frozen = |i: usize| o.get(i).is_some_and(|x| x.frozen);
+    let frozen = |i: usize| o.get(i).is_some_and(|x| x.frozen || (what == FOLLOW_KERNING && x.keeps_kerning));
     let direct = |i: usize, left: bool| -> u32 {
         let Some(x) = o.get(i) else { return NONE };
         if x.follow & what == 0 || x.frozen || !glyphs[i].valid {
@@ -1025,6 +1039,17 @@ impl Context {
                 }
                 if g.cur_rsb.is_finite() && rsb[i].is_finite() {
                     rsb[i] += k * (g.cur_rsb - rsb[i]);
+                }
+            }
+        }
+        // glyphs spaced with both sides equal (a Symmetric spacing group): the
+        // mean of the two, so the advance stays and the ink is centred
+        if let Some(v) = opts {
+            for (i, _) in self.glyphs.iter().enumerate().filter(|(_, g)| g.valid) {
+                if v.get(i).is_some_and(|x| x.symmetric && !x.frozen) && lsb[i].is_finite() && rsb[i].is_finite() {
+                    let m = 0.5 * (lsb[i] + rsb[i]);
+                    lsb[i] = m;
+                    rsb[i] = m;
                 }
             }
         }

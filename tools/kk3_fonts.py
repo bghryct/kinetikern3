@@ -19,9 +19,13 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KK3 = os.path.dirname(HERE)
-ROOT = os.path.dirname(KK3)
-RESOURCES = os.path.join(KK3, "plugin", "Kinetikern3.glyphsPlugin", "Contents", "Resources")
-V1_RESOURCES = os.path.join(ROOT, "plugin", "Kinetic SDF Kerning.glyphsPlugin", "Contents", "Resources")
+# v1's checkout (the folder with tools/benchmark.py and plugin/Kinetic SDF Kerning.glyphsPlugin), for the
+# tools that compare with v1: KK_V1_ROOT (need_v1)
+V1_ROOT = os.path.abspath(os.path.expanduser(os.environ["KK_V1_ROOT"])) if os.environ.get("KK_V1_ROOT") else ""
+# the plugin as ./build.sh assembles it (source/common and source/glyphs, and the engine)
+RESOURCES = os.path.join(KK3, "glyphs3", "Kinetikern3.glyphsPlugin", "Contents", "Resources")
+V1_RESOURCES = os.path.join(V1_ROOT, "plugin", "Kinetic SDF Kerning.glyphsPlugin", "Contents", "Resources") \
+    if V1_ROOT else ""
 GLYPHS_REPOS = os.path.expanduser("~/Library/Application Support/Glyphs 3/Repositories")
 for p in (RESOURCES, os.path.join(GLYPHS_REPOS, "fonttools", "Lib")):
     if p not in sys.path:
@@ -34,7 +38,15 @@ import kk3_bridge as kb  # noqa: E402
 
 # KK3_DYLIB points the tools at another build (e.g. engine/target/release) without installing it
 DYLIB = os.environ.get("KK3_DYLIB") or os.path.join(RESOURCES, kb.DYLIB_NAME)
-V1_DYLIB = os.path.join(V1_RESOURCES, "libkinetic_kerning.dylib")
+V1_DYLIB = os.path.join(V1_RESOURCES, "libkinetic_kerning.dylib") if V1_RESOURCES else ""
+
+
+def need_v1():
+    """Exits with what to set when v1's checkout is not at hand (KK_V1_ROOT): the comparisons with v1 import
+    its benchmark and its plugin's bridge."""
+    if not V1_ROOT or not os.path.isdir(V1_RESOURCES):
+        sys.exit("set KK_V1_ROOT to v1's checkout (the folder with tools/benchmark.py and plugin/Kinetic SDF "
+                 "Kerning.glyphsPlugin)%s" % (" — %s has no such plugin" % V1_ROOT if V1_ROOT else ""))
 
 # Unicode blocks of symbols that are spaced but never kerned
 TECHNICAL_BLOCKS = (
@@ -191,6 +203,7 @@ class LoadedFont(object):
         return p
 
     def v1_geometries(self):
+        need_v1()
         sys.path.insert(0, V1_RESOURCES)
         import kinetikern_bridge as v1
         out = []

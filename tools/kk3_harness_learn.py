@@ -62,8 +62,8 @@ STEM_REF = 85.0
 PAIR_MIN = 8.0
 PAIR_AGREE = 0.6
 # the punctuation conventions the bare model has (the plugins' table)
-PUNCT_TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin", "Kinetikern3.glyphsPlugin",
-                           "Contents", "Resources", "kk3_punctuation.json")
+PUNCT_TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "source", "common",
+                           "kk3_punctuation.json")
 PUNCT = ["period", "comma", "colon", "semicolon", "exclam", "question", "hyphen", "quotesingle", "quotedbl",
          "parenleft", "parenright", "slash", "ampersand", "quoteright",
          # the rest of the kernel's scored punctuation and symbols
