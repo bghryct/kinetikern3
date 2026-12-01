@@ -33,7 +33,7 @@ Each plugin carries its own engine: there is nothing else to install. Tested
 on macOS 26 with Glyphs 3.5.1 (Python 3.11), Glyphs 4.2 (Python 3.14) and
 RoboFont 4.6 (Python 3.12).
 
-1. Download the repository (on GitHub: **Code ▸ Download ZIP**) and unzip it, or clone it. The ZIP unpacks to a folder called `kinetikern2-main`: the repository kept Kinetikern2's name (see [History](#history)), and it holds Kinetikern3.
+1. Download the repository (on GitHub: **Code ▸ Download ZIP**) and unzip it, or clone it. The ZIP unpacks to a folder called `kinetikern3-main`.
 2. Double-click the bundle in the folder for your app: the app offers to install it. Or copy the bundle into the app's plugins folder yourself:
    - Glyphs 3: `~/Library/Application Support/Glyphs 3/Plugins/`
    - Glyphs 4: `~/Library/Application Support/Glyphs 4/Plugins/`
@@ -56,8 +56,8 @@ preference keys have names of their own.
 **From a clone,** link the repository's builds into the apps instead:
 
 ```bash
-git clone https://github.com/bghryct/kinetikern2.git
-cd kinetikern2
+git clone https://github.com/bghryct/kinetikern3.git
+cd kinetikern3
 ./build.sh --no-engine --install glyphs4     # or glyphs3, robofont, all
 ```
 
@@ -165,7 +165,7 @@ passed. What it checks: [Inside the apps](docs/verification.md#inside-the-apps).
 ## Repository layout
 
 ```
-kinetikern2/
+kinetikern3/
 ├── README.md, LICENSE, NOTICE
 ├── build.sh                 builds, checks, tests, installs and verifies the plugins
 ├── glyphs3/                 README.md; Kinetikern3.glyphsPlugin for Glyphs 3 (built, committed)
@@ -187,12 +187,14 @@ Every file: [Repository layout](docs/architecture.md#repository-layout).
 ## History
 
 - **v1, *Kinetic SDF Kerning*,** is the model: Pass 1 and Pass 2 (see [Architecture](docs/architecture.md)), which Kinetikern3 keeps unchanged. It is not in this repository; the tools that compare with it need its code and data ([tools/README.md](tools/README.md)).
-- **Kinetikern2** rebuilt v1 around the Rust engine: whole-font runs as background jobs, class kerning, Apply in slices with its own revert, the live preview, and a port to RoboFont. This repository held it until 3 November 2026; the tag [`kinetikern2-final`](https://github.com/bghryct/kinetikern2/tree/kinetikern2-final) is its last state.
+- **Kinetikern2** rebuilt v1 around the Rust engine: whole-font runs as background jobs, class kerning, Apply in slices with its own revert, the live preview, and a port to RoboFont. This repository held it until 3 November 2026; the tag [`kinetikern2-final`](https://github.com/bghryct/kinetikern3/tree/kinetikern2-final) is its last state.
 - **Kinetikern3** became a plugin of its own on 14 October 2026, renamed from Kinetikern2 so that both install side by side, and worked through the issues filed against Kinetikern2 ([Kinetikern3 3.0.0](docs/changelog.md#kinetikern3-300)). On 3 November 2026 it moved to the repository's root.
 
-The repository is still named `kinetikern2` for that history.
-`results/benchmark.json` was run on 6 October 2026, before the rename, so its
-`engine` field reads `kinetikern2 2.0.0`.
+The repository was named `kinetikern2` until 1 December 2026, when it took
+Kinetikern3's name; links to the old name lead here.
+
+`results/benchmark.json` was run on 6 October 2026, before Kinetikern2 became
+Kinetikern3, so its `engine` field reads `kinetikern2 2.0.0`.
 
 ## License
 

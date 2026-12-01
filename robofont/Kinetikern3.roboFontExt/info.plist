@@ -16,7 +16,7 @@
 	<key>developer</key>
 	<string>Mirko Velimirovic</string>
 	<key>developerURL</key>
-	<string>https://github.com/bghryct/kinetikern2</string>
+	<string>https://github.com/bghryct/kinetikern3</string>
 	<key>html</key>
 	<false/>
 	<key>launchAtStartUp</key>
@@ -30,7 +30,7 @@
 	<key>requiresVersionMinor</key>
 	<string>0</string>
 	<key>timeStamp</key>
-	<real>1796055049.0</real>
+	<real>1796132485.0</real>
 	<key>uninstallScript</key>
 	<string></string>
 	<key>version</key>

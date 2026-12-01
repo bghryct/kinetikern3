@@ -932,7 +932,7 @@ from zero, so Apply's read-back and Revert now work on the ink
 
 The 8 October reports are kept in the repository's history at commit
 `a19f573`:
-[notes/verification-2026-10-08](https://github.com/bghryct/kinetikern2/tree/a19f5736ab725c62b8a3f63ad4b1769cdb6234a7/notes/verification-2026-10-08).
+[notes/verification-2026-10-08](https://github.com/bghryct/kinetikern3/tree/a19f5736ab725c62b8a3f63ad4b1769cdb6234a7/notes/verification-2026-10-08).
 They hold Lato with its window, groups and pairs images, and Arial as text,
 so that its outlines are not published.
 
@@ -1121,7 +1121,7 @@ another plugin's outdated loader, which frees its own module. The
 investigation is
 [docs/notes/crash-investigation.md](notes/crash-investigation.md); its
 scripts are kept in the repository's history, at commit `a19f573`:
-[notes/crash-scripts](https://github.com/bghryct/kinetikern2/tree/a19f5736ab725c62b8a3f63ad4b1769cdb6234a7/notes/crash-scripts).
+[notes/crash-scripts](https://github.com/bghryct/kinetikern3/tree/a19f5736ab725c62b8a3f63ad4b1769cdb6234a7/notes/crash-scripts).
 `tools/kk3_crash_report.py` recognizes the one known cause outside
 Kinetikern3, which `build.sh --verify` reports as a warning (see
 [tools/README.md](../tools/README.md#kk3_crash_reportpy)).

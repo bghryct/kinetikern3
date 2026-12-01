@@ -496,7 +496,7 @@ What a run does, in order:
      | Key | Value |
      |---|---|
      | `name`, `version` | `Kinetikern3`, `3.0.0` |
-     | `developer`, `developerURL` | Mirko Velimirovic, `https://github.com/bghryct/kinetikern2` |
+     | `developer`, `developerURL` | Mirko Velimirovic, `https://github.com/bghryct/kinetikern3` |
      | `addToMenu` | `kk3_menu.py` as **Kinetikern3…**, no shortcut |
      | `mainScript`, `launchAtStartUp` | `kk3_startup.py`, true |
      | `requiresVersionMajor`, `requiresVersionMinor` | `4`, `0` |

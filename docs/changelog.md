@@ -164,7 +164,7 @@ The repository was reorganized:
 ## 22 November 2026: Glyphs 4
 
 Commit `f2e7e02`, merged the same day as
-[pull request #17](https://github.com/bghryct/kinetikern2/pull/17). The same
+[pull request #17](https://github.com/bghryct/kinetikern3/pull/17). The same
 bundle runs in Glyphs 4.2 (Python 3.14, PyObjC 12) as in Glyphs 3.5.1
 (Python 3.11, PyObjC 10), with the same engine, window and tools. Four things
 changed underneath, and Kinetikern3 handles them:
@@ -215,7 +215,7 @@ The Glyphs window test (then `tools/kk3_ui_smoke_test.py`): 146 passed. See
 extension.
 
 Kinetikern3 is Kinetikern2 with the issues filed against it
-([bghryct/kinetikern2](https://github.com/bghryct/kinetikern2/issues))
+([this repository's issues](https://github.com/bghryct/kinetikern3/issues))
 worked through. It installs next to Kinetikern2, with a bundle, menu item,
 Objective-C classes, engine library and preference keys of its own. Each
 setting starts from Kinetikern2's until you change it, and it reads a font's
@@ -223,20 +223,20 @@ Kinetikern2 spacing groups while the font has none of its own.
 
 | Issue | In Kinetikern3 |
 |---|---|
-| [#5](https://github.com/bghryct/kinetikern2/issues/5) Main window always on top | A normal window that other windows can come in front of (the Joins window too). |
-| [#8](https://github.com/bghryct/kinetikern2/issues/8) Text input for the sliders | A field beside each slider (Looseness, intensity, threshold, harness strength, text size): type a value, press Return. |
-| [#9](https://github.com/bghryct/kinetikern2/issues/9) Not tight enough for a hairline | The Looseness runs from −3 to +2 (it was −1 to +1). Designers' own fits for hairline and thin fonts sit between −0.4 and +0.2; a tight display setting can need −2 to −3. |
-| [#12](https://github.com/bghryct/kinetikern2/issues/12) Spacing without kerning | The **SDF Kerning Intensity** checkbox turns kerning off and on and keeps the intensity. |
-| [#14](https://github.com/bghryct/kinetikern2/issues/14) Text size | A **Text size** slider and field (8–400 pt); pinch to zoom in the panes. |
-| [#6](https://github.com/bghryct/kinetikern2/issues/6) Toggle and overlay views | **View:** **Side by side**; **Toggle**, one pane that a click or the space bar switches between the font and Kinetikern3; **Overlay**, the font over Kinetikern3, in red or both translucent. Toggle and Overlay break the font's lines where Kinetikern3's break, and **Align words** starts each of the font's words where Kinetikern3's does. |
-| [#10](https://github.com/bghryct/kinetikern2/issues/10) Harness window goes blank | Not reproduced here. The Designer Harness window now follows the font when it is read again, keeps the selected pair, and shows a message instead of a blank pane if a drawing fails. |
-| [#11](https://github.com/bghryct/kinetikern2/issues/11) Save and load settings | The **⋯** menu: **Copy Settings**, **Paste Settings** (as JSON, like RMX Tools), **Save Settings…**, **Load Settings…** and **Reset Settings**. |
-| [#13](https://github.com/bghryct/kinetikern2/issues/13) Tightness by category | **Categories…**: a Looseness for each category (capitals, lowercase, small caps, figures, quotes, brackets, dashes, punctuation, symbols…) on top of the main one. |
-| [#7](https://github.com/bghryct/kinetikern2/issues/7) Keep the font's general fit | **Categories…**: **Keep the font's fit** starts each kind of letter at the font's own tightness; **Stay close to the font's spacing** (0–100 %) moves every side back toward the font's. |
-| [#16](https://github.com/bghryct/kinetikern2/issues/16) Inconsistent kerning of quotes; fewer exceptions | A spacing group can **follow a glyph**: its glyphs are spaced and kerned like the glyph you name, the double quote like the single quote, or each side like a glyph of its own (left like o, right like n). The **Exceptions** field beside the ignore threshold makes exceptions only where a glyph of a kerning class differs from its class by that much: with the threshold at 3 and Exceptions at 8, the all-glyph sample of the Glyphs window test (then `tools/kk3_ui_smoke_test.py`; 400 glyphs of Arial) goes from 17,322 exceptions to 9,335. |
-| [#2](https://github.com/bghryct/kinetikern2/issues/2) Punctuation, E and F in light weights, the space | Kinetikern2 added punctuation, figures and small caps by convention, and the designer harness (E and F in light weights 41 % closer to their designers). Kinetikern3 adds the **word space**: in step with the n, or as designers of well-rated fonts set it (see [The word space](conventions.md#the-word-space)). |
-| [#4](https://github.com/bghryct/kinetikern2/issues/4) Apache license | Apache License 2.0 (see [License](../README.md#license)). |
-| [#1](https://github.com/bghryct/kinetikern2/issues/1) Automation | [Spacing QA](https://bghryct.github.io/KKQA/) checks the spacing of existing fonts (all of Google Fonts) with this engine. |
+| [#5](https://github.com/bghryct/kinetikern3/issues/5) Main window always on top | A normal window that other windows can come in front of (the Joins window too). |
+| [#8](https://github.com/bghryct/kinetikern3/issues/8) Text input for the sliders | A field beside each slider (Looseness, intensity, threshold, harness strength, text size): type a value, press Return. |
+| [#9](https://github.com/bghryct/kinetikern3/issues/9) Not tight enough for a hairline | The Looseness runs from −3 to +2 (it was −1 to +1). Designers' own fits for hairline and thin fonts sit between −0.4 and +0.2; a tight display setting can need −2 to −3. |
+| [#12](https://github.com/bghryct/kinetikern3/issues/12) Spacing without kerning | The **SDF Kerning Intensity** checkbox turns kerning off and on and keeps the intensity. |
+| [#14](https://github.com/bghryct/kinetikern3/issues/14) Text size | A **Text size** slider and field (8–400 pt); pinch to zoom in the panes. |
+| [#6](https://github.com/bghryct/kinetikern3/issues/6) Toggle and overlay views | **View:** **Side by side**; **Toggle**, one pane that a click or the space bar switches between the font and Kinetikern3; **Overlay**, the font over Kinetikern3, in red or both translucent. Toggle and Overlay break the font's lines where Kinetikern3's break, and **Align words** starts each of the font's words where Kinetikern3's does. |
+| [#10](https://github.com/bghryct/kinetikern3/issues/10) Harness window goes blank | Not reproduced here. The Designer Harness window now follows the font when it is read again, keeps the selected pair, and shows a message instead of a blank pane if a drawing fails. |
+| [#11](https://github.com/bghryct/kinetikern3/issues/11) Save and load settings | The **⋯** menu: **Copy Settings**, **Paste Settings** (as JSON, like RMX Tools), **Save Settings…**, **Load Settings…** and **Reset Settings**. |
+| [#13](https://github.com/bghryct/kinetikern3/issues/13) Tightness by category | **Categories…**: a Looseness for each category (capitals, lowercase, small caps, figures, quotes, brackets, dashes, punctuation, symbols…) on top of the main one. |
+| [#7](https://github.com/bghryct/kinetikern3/issues/7) Keep the font's general fit | **Categories…**: **Keep the font's fit** starts each kind of letter at the font's own tightness; **Stay close to the font's spacing** (0–100 %) moves every side back toward the font's. |
+| [#16](https://github.com/bghryct/kinetikern3/issues/16) Inconsistent kerning of quotes; fewer exceptions | A spacing group can **follow a glyph**: its glyphs are spaced and kerned like the glyph you name, the double quote like the single quote, or each side like a glyph of its own (left like o, right like n). The **Exceptions** field beside the ignore threshold makes exceptions only where a glyph of a kerning class differs from its class by that much: with the threshold at 3 and Exceptions at 8, the all-glyph sample of the Glyphs window test (then `tools/kk3_ui_smoke_test.py`; 400 glyphs of Arial) goes from 17,322 exceptions to 9,335. |
+| [#2](https://github.com/bghryct/kinetikern3/issues/2) Punctuation, E and F in light weights, the space | Kinetikern2 added punctuation, figures and small caps by convention, and the designer harness (E and F in light weights 41 % closer to their designers). Kinetikern3 adds the **word space**: in step with the n, or as designers of well-rated fonts set it (see [The word space](conventions.md#the-word-space)). |
+| [#4](https://github.com/bghryct/kinetikern3/issues/4) Apache license | Apache License 2.0 (see [License](../README.md#license)). |
+| [#1](https://github.com/bghryct/kinetikern3/issues/1) Automation | [Spacing QA](https://bghryct.github.io/KKQA/) checks the spacing of existing fonts (all of Google Fonts) with this engine. |
 
 Most of these came on 14 October 2026, the day Kinetikern3 became a plugin of
 its own; #16 came on 1 November. On 3 November came **Capitals to
@@ -247,6 +247,6 @@ category](spacing-groups.md#tightness-by-category)).
 
 Since this release, the same bundle runs in **Glyphs 4** (see [22 November
 2026: Glyphs 4](#22-november-2026-glyphs-4)). The ports of
-[#3](https://github.com/bghryct/kinetikern2/issues/3) to FontLab and Sinter
+[#3](https://github.com/bghryct/kinetikern3/issues/3) to FontLab and Sinter
 are not part of this release. RoboFont has its port
 ([robofont/](../robofont/README.md)).
